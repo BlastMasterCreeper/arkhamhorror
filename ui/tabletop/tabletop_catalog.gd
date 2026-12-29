@@ -954,6 +954,17 @@ static func prompt_label(prompt: String) -> String:
 		return "玩家窗口 · %s" % prompt.trim_prefix("player_window:")
 	if prompt.begins_with("path_choice:"):
 		return "选择打出路径 · %s" % prompt.trim_prefix("path_choice:")
+	if prompt == "search_pick":
+		return "检索牌库 · 请选择卡牌"
+	if prompt == "chaos_pick_resolve":
+		return "选择要结算的混乱标记"
+	if prompt == "cancel_shares":
+		return "选择要取消的伤害 / 恐惧点数"
+	if prompt == "clue_shares":
+		return "分配要发现 / 花费的线索"
+	if prompt.begins_with("reorder_deck:"):
+		var pos_lbl: String = prompt.trim_prefix("reorder_deck:pos_")
+		return "重排牌库顶顺序 · 第 %s 张" % pos_lbl
 	if prompt.begins_with("encounter_reveal:"):
 		return "遭遇牌揭示"
 	if prompt.begins_with("phase_banner:"):
@@ -1007,6 +1018,10 @@ static func timing_label(raw: String) -> String:
 			return "即将揭示混乱标记时"
 		"after_seq.chaos.reveal":
 			return "揭示混乱标记后"
+		"st2_free_window":
+			return "检定免费触发 / 快速能力窗口（ST.2）"
+		"when_move_card":
+			return "敌人即将进入你所在地点时"
 		"after_seq.investigation_turn_begins":
 			return "调查员回合开始后"
 		"after_seq.mythos_phase_begins", "after_seq.investigation_phase_begins", "after_seq.enemy_phase_begins", "after_seq.upkeep_phase_begins":

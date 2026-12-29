@@ -345,8 +345,18 @@ pub fn zone_class_of(zone: &str) -> &'static str {
     }
 }
 
-/// Shortest BFS distance over `Card.connections` between two locations.
+/// Shortest BFS distance over printed + dynamic `connect_locations` between two locations.
 pub fn shortest_location_distance(snap: &Snapshot, from: &str, to: &str) -> Option<i64> {
+    shortest_location_distance_with_corpus(snap, None, None, from, to)
+}
+
+pub fn shortest_location_distance_with_corpus(
+    snap: &Snapshot,
+    defs: Option<&DefinitionTable>,
+    corpus: Option<&IrCorpus>,
+    from: &str,
+    to: &str,
+) -> Option<i64> {
     if from == to {
         return Some(0);
     }
@@ -355,15 +365,24 @@ pub fn shortest_location_distance(snap: &Snapshot, from: &str, to: &str) -> Opti
     visited.insert(from.to_string());
     queue.push_back((from.to_string(), 0i64));
     while let Some((cur, dist)) = queue.pop_front() {
-        let Some(card) = snap.data.board.cards.get(&cur) else {
-            continue;
+        let conns: Vec<String> = match (defs, corpus) {
+            (Some(d), Some(c)) => {
+                crate::ir::constants::effective_location_connections(snap, d, c, &cur)
+            }
+            _ => snap
+                .data
+                .board
+                .cards
+                .get(&cur)
+                .map(|c| c.connections.clone())
+                .unwrap_or_default(),
         };
-        for nxt in &card.connections {
+        for nxt in conns {
             if nxt == to {
                 return Some(dist + 1);
             }
             if visited.insert(nxt.clone()) {
-                queue.push_back((nxt.clone(), dist + 1));
+                queue.push_back((nxt, dist + 1));
             }
         }
     }
@@ -600,6 +619,17 @@ pub fn eval_expr_with_corpus(
                         .unwrap_or(0);
                     IrVal::Int(prod)
                 }
+                "div" => {
+                    let Some(arr) = arg.as_array() else {
+                        return IrVal::Int(0);
+                    };
+                    if arr.len() < 2 {
+                        return IrVal::Int(0);
+                    }
+                    let a = eval_expr_with_corpus(snap, defs, corpus, env, &arr[0]).as_i64();
+                    let b = eval_expr_with_corpus(snap, defs, corpus, env, &arr[1]).as_i64();
+                    IrVal::Int(if b == 0 { 0 } else { a / b })
+                }
                 "min" => {
                     let val = arg
                         .as_array()
@@ -668,8 +698,12 @@ pub fn eval_expr_with_corpus(
                         .map(|o| eval_expr_with_corpus(snap, defs, corpus, env, o).as_id_list())
                         .unwrap_or_default();
                     let bind = arg.get("bind").and_then(Value::as_str).unwrap_or("it");
-                    let mode = arg.get("mode").and_then(Value::as_str).unwrap_or("max");
-                    let Some(of_expr) = arg.get("of") else {
+                    let mode = arg
+                        .get("mode")
+                        .or_else(|| arg.get("order"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("max");
+                    let Some(of_expr) = arg.get("of").or_else(|| arg.get("by")) else {
                         return IrVal::List(items.into_iter().map(IrVal::Str).collect());
                     };
                     let mut scored: Vec<(String, i64)> = Vec::new();
@@ -746,17 +780,32 @@ pub fn eval_expr_with_corpus(
                             }
                         }
                     }
-                    // Undirected BFS: include any location that has a path to `targets`
+                    // Undirected BFS over printed + dynamic `connect_locations`
                     while let Some(cur) = q.pop_front() {
+                        let cur_conns = match corpus {
+                            Some(corp) => crate::ir::constants::effective_location_connections(
+                                snap, defs, corp, &cur,
+                            ),
+                            None => snap
+                                .data
+                                .board
+                                .cards
+                                .get(&cur)
+                                .map(|cc| cc.connections.clone())
+                                .unwrap_or_default(),
+                        };
                         for (lid, c) in &snap.data.board.cards {
-                            if c.card_type == CardType::Location
-                                && (c.connections.iter().any(|x| x == &cur)
-                                    || snap
-                                        .data
-                                        .board
-                                        .cards
-                                        .get(&cur)
-                                        .is_some_and(|cc| cc.connections.iter().any(|x| x == lid)))
+                            if c.card_type != CardType::Location {
+                                continue;
+                            }
+                            let lid_conns = match corpus {
+                                Some(corp) => crate::ir::constants::effective_location_connections(
+                                    snap, defs, corp, lid,
+                                ),
+                                None => c.connections.clone(),
+                            };
+                            if (lid_conns.iter().any(|x| x == &cur)
+                                || cur_conns.iter().any(|x| x == lid))
                                 && reachable.insert(lid.clone())
                             {
                                 q.push_back(lid.clone());
@@ -965,7 +1014,13 @@ pub fn eval_expr_with_corpus(
                             let Some(tl) = resolve_location_of(snap, t) else {
                                 continue;
                             };
-                            if let Some(d) = shortest_location_distance(snap, &fl, &tl) {
+                            if let Some(d) = shortest_location_distance_with_corpus(
+                                snap,
+                                Some(defs),
+                                corpus,
+                                &fl,
+                                &tl,
+                            ) {
                                 best = Some(best.map_or(d, |b| b.min(d)));
                             }
                         }
@@ -1071,7 +1126,9 @@ fn eval_proj(
                 return IrVal::List(ts.into_iter().map(IrVal::Str).collect());
             }
             "keywords" => {
-                let ks = effective_keywords(&snap.data, defs, None, id);
+                let blanks = corpus
+                    .map(|c| crate::ir::constants::build_blank_table(snap, defs, c));
+                let ks = effective_keywords(&snap.data, defs, blanks.as_ref(), id);
                 return IrVal::List(ks.into_iter().map(IrVal::Str).collect());
             }
             "is_weakness" => return IrVal::Bool(is_weakness(snap, defs, id)),
@@ -1374,7 +1431,9 @@ fn eval_each_in(
         for cl in cand_locs {
             let d = from_locs
                 .iter()
-                .filter_map(|fl| shortest_location_distance(snap, fl, &cl))
+                .filter_map(|fl| {
+                    shortest_location_distance_with_corpus(snap, Some(defs), corpus, fl, &cl)
+                })
                 .min();
             if let Some(dist) = d {
                 match best_dist {
@@ -1398,12 +1457,25 @@ fn eval_each_in(
         return IrVal::List(best_locs.into_iter().map(IrVal::Str).collect());
     }
 
-    // Special Prey helper: `prey_redirect` + `in`
-    if spec.get("prey_redirect").is_some() {
+    // Special Prey helper: `prey_redirect` + `in` (bridges `crate::prey::filter_candidates`)
+    if let Some(pr_val) = spec.get("prey_redirect") {
         let cands = spec
             .get("in")
             .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v).as_id_list())
             .unwrap_or_default();
+        let enemy_id = pr_val
+            .get("of")
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
+            .and_then(|v| v.as_str().map(ToString::to_string))
+            .unwrap_or_default();
+        if !enemy_id.is_empty() {
+            if let Some(prey) = crate::prey::prey_of(defs, snap, &enemy_id) {
+                let filtered = crate::prey::filter_candidates(snap, defs, &prey, &cands);
+                if !filtered.is_empty() {
+                    return IrVal::List(filtered.into_iter().map(IrVal::Str).collect());
+                }
+            }
+        }
         return IrVal::List(cands.into_iter().map(IrVal::Str).collect());
     }
 
@@ -1690,6 +1762,59 @@ fn eval_each_in(
         });
     }
 
+    // Filter: `attached_to` (cards sitting in host region `on_{target}`, e.g. `01174` Locked Door)
+    if let Some(att_val) = spec.get("attached_to") {
+        let host_ids: BTreeSet<String> = eval_expr_with_corpus(snap, defs, corpus, env, att_val)
+            .as_id_list()
+            .into_iter()
+            .collect();
+        cands.retain(|id| {
+            snap.data.board.regions.values().any(|r| {
+                r.place == "on"
+                    && host_ids.contains(&r.host_card_id)
+                    && r.card_ids.iter().any(|c| c == id)
+            })
+        });
+    }
+
+    // Filter: `printed_prey` (bridges `crate::prey::filter_candidates`, e.g. `01121b` Masked Hunter)
+    if let Some(pp_val) = spec.get("printed_prey") {
+        let enemy_id = pp_val
+            .get("of")
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
+            .and_then(|v| v.as_str().map(ToString::to_string))
+            .unwrap_or_default();
+        if !enemy_id.is_empty() {
+            if let Some(prey) = crate::prey::prey_of(defs, snap, &enemy_id) {
+                let filtered = crate::prey::filter_candidates(snap, defs, &prey, &cands);
+                if !filtered.is_empty() {
+                    cands = filtered;
+                }
+            }
+        }
+    }
+
+    // Filter: `designated_patrol_target` (Patrol keyword target location lookup)
+    if let Some(pat_val) = spec.get("designated_patrol_target") {
+        let enemy_id = pat_val
+            .get("of")
+            .map(|v| eval_expr_with_corpus(snap, defs, corpus, env, v))
+            .and_then(|v| v.as_str().map(ToString::to_string))
+            .unwrap_or_default();
+        let target_loc = snap
+            .run
+            .memory
+            .get("patrol_target")
+            .and_then(|m| m.get(&enemy_id))
+            .cloned()
+            .unwrap_or_default();
+        if !target_loc.is_empty() {
+            cands.retain(|id| id == &target_loc);
+        } else {
+            cands.clear();
+        }
+    }
+
     // Filter: `shortest_distance_eq`
     if let Some(sde) = spec.get("shortest_distance_eq") {
         let to_ids = sde
@@ -1705,9 +1830,9 @@ fn eval_each_in(
                 return false;
             };
             to_ids.iter().any(|t| {
-                resolve_location_of(snap, t)
-                    .and_then(|tl| shortest_location_distance(snap, &from_loc, &tl))
-                    == Some(target_dist)
+                resolve_location_of(snap, t).and_then(|tl| {
+                    shortest_location_distance_with_corpus(snap, Some(defs), corpus, &from_loc, &tl)
+                }) == Some(target_dist)
             })
         });
     }

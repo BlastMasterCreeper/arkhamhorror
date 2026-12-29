@@ -1320,3 +1320,479 @@ pub fn build_notz_the_gathering() -> (Snapshot, DefinitionTable) {
     }
     (snap, defs)
 }
+
+/// Authoritative Scenario II preset: Night of the Zealot — *The Midnight Masks* (`01120`–`01141`).
+/// Prepares all 11 Arkham locations & 5 Unique Cultists in `set_aside`, Masked Hunter (`01121b`)
+/// and Ghoul Priest (`01116`) in `collection`, and Encounter Deck ready for `the_midnight_masks:setup:0`.
+pub fn build_notz_the_midnight_masks() -> (Snapshot, DefinitionTable) {
+    let (mut snap, mut defs) = build_notz_the_gathering_full();
+
+    // Clear Gathering-specific scenario cards & regions while keeping Roland + his 33-card deck!
+    let keep_ids: BTreeSet<String> = snap
+        .data
+        .board
+        .cards
+        .iter()
+        .filter(|(id, c)| {
+            *id == "inv_roland"
+                || c.owner_id == "P1"
+                || c.definition_id == "01116"
+                || c.definition_id == "01117"
+        })
+        .map(|(id, _)| id.clone())
+        .collect();
+    snap.data
+        .board
+        .cards
+        .retain(|id, _| keep_ids.contains(id));
+    snap.data.board.regions.retain(|rid, r| {
+        rid == "hand_inv_roland"
+            || rid == "play_area_inv_roland"
+            || rid == "investigator_deck_inv_roland"
+            || rid == "investigator_discard_inv_roland"
+            || rid == "resource_pool_inv_roland"
+            || rid == "tokens_inv_roland"
+            || r.place == "transit"
+    });
+
+    // Scenario Ref + Agendas + Act
+    for (id, code, ctype) in [
+        ("c_ref", "01120", CardType::Asset),
+        ("c_agenda1", "01121a", CardType::Agenda),
+        ("c_agenda2", "01122", CardType::Agenda),
+        ("c_act1", "01123", CardType::Act),
+        ("c_masked_hunter", "01121b", CardType::Enemy),
+    ] {
+        snap.data.board.cards.insert(
+            id.into(),
+            Card {
+                id: id.into(),
+                definition_id: code.into(),
+                card_type: ctype,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+    }
+
+    // 11 Arkham locations with canonical connections
+    let mm_locs: &[(&str, &str, &[&str])] = &[
+        ("loc_your_house", "01124", &["loc_rivertown"]),
+        (
+            "loc_rivertown",
+            "01125",
+            &[
+                "loc_your_house",
+                "loc_southside_a",
+                "loc_southside_b",
+                "loc_downtown_a",
+                "loc_downtown_b",
+                "loc_easttown",
+                "loc_graveyard",
+            ],
+        ),
+        (
+            "loc_southside_a",
+            "01126",
+            &["loc_rivertown", "loc_hospital", "loc_miskatonic"],
+        ),
+        (
+            "loc_southside_b",
+            "01127",
+            &["loc_rivertown", "loc_hospital", "loc_miskatonic"],
+        ),
+        ("loc_hospital", "01128", &["loc_southside_a", "loc_southside_b", "loc_miskatonic"]),
+        ("loc_miskatonic", "01129", &["loc_southside_a", "loc_southside_b", "loc_hospital", "loc_northside"]),
+        ("loc_downtown_a", "01130", &["loc_rivertown", "loc_easttown", "loc_northside"]),
+        ("loc_downtown_b", "01131", &["loc_rivertown", "loc_easttown", "loc_northside"]),
+        ("loc_easttown", "01132", &["loc_rivertown", "loc_downtown_a", "loc_downtown_b", "loc_northside"]),
+        ("loc_graveyard", "01133", &["loc_rivertown"]),
+        ("loc_northside", "01134", &["loc_miskatonic", "loc_downtown_a", "loc_downtown_b", "loc_easttown"]),
+    ];
+    let mut set_aside_ids: Vec<String> = Vec::new();
+    for &(lid, code, conns) in mm_locs {
+        snap.data.board.cards.insert(
+            lid.into(),
+            Card {
+                id: lid.into(),
+                definition_id: code.into(),
+                card_type: CardType::Location,
+                face: Face::B,
+                connections: conns.iter().map(|s| (*s).to_string()).collect(),
+                ..Card::default()
+            },
+        );
+        set_aside_ids.push(lid.into());
+    }
+    // 5 Unique Cultists (`01137`–`01141`) in `set_aside`
+    for (idx, code) in ["01137", "01138", "01139", "01140", "01141"].iter().enumerate() {
+        let cid = format!("c_cultist_{}", idx + 1);
+        snap.data.board.cards.insert(
+            cid.clone(),
+            Card {
+                id: cid.clone(),
+                definition_id: (*code).into(),
+                card_type: CardType::Enemy,
+                face: Face::A,
+                ..Card::default()
+            },
+        );
+        set_aside_ids.push(cid);
+    }
+
+    // Encounter deck (Acolytes, Cultists, False Lead, Hunting Nightgaunt, Locked Door, Mysterious Chanting)
+    let enc_specs: &[(&str, CardType, usize)] = &[
+        ("01169", CardType::Enemy, 3),
+        ("01170", CardType::Enemy, 2),
+        ("01171", CardType::Treachery, 2),
+        ("01172", CardType::Enemy, 2),
+        ("01174", CardType::Treachery, 2),
+        ("01135", CardType::Treachery, 3),
+        ("01136", CardType::Treachery, 2),
+    ];
+    let mut enc_ids = Vec::new();
+    let mut seq = 1usize;
+    for &(code, ctype, copies) in enc_specs {
+        for _ in 0..copies {
+            let cid = format!("c_mm_enc_{seq:02}");
+            seq += 1;
+            snap.data.board.cards.insert(
+                cid.clone(),
+                Card {
+                    id: cid.clone(),
+                    definition_id: code.into(),
+                    card_type: ctype,
+                    face: Face::A,
+                    ..Card::default()
+                },
+            );
+            enc_ids.push(cid);
+        }
+    }
+
+    snap.data.board.regions.insert(
+        "region_set_aside".into(),
+        Region {
+            id: "region_set_aside".into(),
+            place: "set_aside".into(),
+            card_ids: set_aside_ids,
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_collection".into(),
+        Region {
+            id: "region_collection".into(),
+            place: "collection".into(),
+            card_ids: vec!["c_masked_hunter".into(), "c_priest".into(), "c_lita".into()],
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_cultist_deck".into(),
+        Region {
+            id: "region_cultist_deck".into(),
+            shape: RegionShape::Deck,
+            place: "cultist_deck".into(),
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_encounter_deck".into(),
+        Region {
+            id: "region_encounter_deck".into(),
+            shape: RegionShape::Deck,
+            place: "encounter_deck".into(),
+            card_ids: enc_ids,
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_encounter_discard".into(),
+        Region {
+            id: "region_encounter_discard".into(),
+            place: "encounter_discard".into(),
+            ..Region::default()
+        },
+    );
+
+    snap.data.framework.current_act_id = "c_act1".into();
+    snap.data.framework.current_agenda_id = "c_agenda1".into();
+    snap.data
+        .facts
+        .chronicle
+        .remembered
+        .insert("campaign_id".into(), "night_of_the_zealot".into());
+    snap.data
+        .facts
+        .chronicle
+        .remembered
+        .insert("scenario_id".into(), "the_midnight_masks".into());
+    snap.run.framework.step = "SETUP".into();
+
+    // Minimal offline profiles for Scenario II cards
+    defs.insert(
+        "01120",
+        PrintedProfile {
+            title: "The Midnight Masks".into(),
+            card_type: Some(CardType::Asset),
+            is_scenario_ref: true,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01121a",
+        PrintedProfile {
+            title: "Predator or Prey".into(),
+            card_type: Some(CardType::Agenda),
+            doom_threshold: 6,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01122",
+        PrintedProfile {
+            title: "Time Is Running Short".into(),
+            card_type: Some(CardType::Agenda),
+            doom_threshold: 8,
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01123",
+        PrintedProfile {
+            title: "Uncovering the Conspiracy".into(),
+            card_type: Some(CardType::Act),
+            ..PrintedProfile::default()
+        },
+    );
+    defs.insert(
+        "01121b",
+        PrintedProfile {
+            title: "The Masked Hunter".into(),
+            card_type: Some(CardType::Enemy),
+            health: 4,
+            enemy_fight: 4,
+            enemy_evade: 2,
+            enemy_damage: 2,
+            enemy_horror: 1,
+            victory: 2,
+            keywords: BTreeSet::from(["hunter".into()]),
+            traits: BTreeSet::from(["Humanoid".into(), "Cultist".into(), "Elite".into()]),
+            prey: Some(crate::prey::PreyInstruction::MostClues),
+            ..PrintedProfile::default()
+        },
+    );
+    (snap, defs)
+}
+
+/// Authoritative Scenario III preset: Night of the Zealot — *The Devourer Below* (`01142`–`01157`).
+/// Prepares Main Path (`01149`) + 6 Arkham Woods (`01150`–`01155`) in `set_aside`,
+/// Ritual Site (`01156`) & Umôrdhoth (`01157`) in `collection`, ready for `the_devourer_below:setup:0`.
+pub fn build_notz_the_devourer_below() -> (Snapshot, DefinitionTable) {
+    let (mut snap, mut defs) = build_notz_the_gathering_full();
+
+    let keep_ids: BTreeSet<String> = snap
+        .data
+        .board
+        .cards
+        .iter()
+        .filter(|(id, c)| {
+            *id == "inv_roland"
+                || c.owner_id == "P1"
+                || c.definition_id == "01116"
+                || c.definition_id == "01117"
+        })
+        .map(|(id, _)| id.clone())
+        .collect();
+    snap.data
+        .board
+        .cards
+        .retain(|id, _| keep_ids.contains(id));
+    snap.data.board.regions.retain(|rid, r| {
+        rid == "hand_inv_roland"
+            || rid == "play_area_inv_roland"
+            || rid == "investigator_deck_inv_roland"
+            || rid == "investigator_discard_inv_roland"
+            || rid == "resource_pool_inv_roland"
+            || rid == "tokens_inv_roland"
+            || r.place == "transit"
+    });
+
+    for (id, code, ctype) in [
+        ("c_ref", "01142", CardType::Asset),
+        ("c_agenda1", "01143", CardType::Agenda),
+        ("c_agenda2", "01144", CardType::Agenda),
+        ("c_agenda3", "01145", CardType::Agenda),
+        ("c_act1", "01146", CardType::Act),
+        ("c_act2", "01147", CardType::Act),
+        ("c_act3", "01148", CardType::Act),
+        ("loc_ritual_site", "01156", CardType::Location),
+        ("c_umordhoth", "01157", CardType::Enemy),
+    ] {
+        snap.data.board.cards.insert(
+            id.into(),
+            Card {
+                id: id.into(),
+                definition_id: code.into(),
+                card_type: ctype,
+                face: if ctype == CardType::Location { Face::B } else { Face::A },
+                ..Card::default()
+            },
+        );
+    }
+
+    let mut set_aside_ids: Vec<String> = Vec::new();
+    for (id, code) in [
+        ("loc_main_path", "01149"),
+        ("loc_woods_1", "01150"),
+        ("loc_woods_2", "01151"),
+        ("loc_woods_3", "01152"),
+        ("loc_woods_4", "01153"),
+        ("loc_woods_5", "01154"),
+        ("loc_woods_6", "01155"),
+    ] {
+        snap.data.board.cards.insert(
+            id.into(),
+            Card {
+                id: id.into(),
+                definition_id: code.into(),
+                card_type: CardType::Location,
+                face: if id == "loc_main_path" { Face::A } else { Face::B },
+                ..Card::default()
+            },
+        );
+        set_aside_ids.push(id.into());
+    }
+
+    let mut enc_ids = Vec::new();
+    let enc_specs: &[(&str, CardType, usize)] = &[
+        ("01169", CardType::Enemy, 3),
+        ("01171", CardType::Treachery, 2),
+        ("01177", CardType::Enemy, 2),
+        ("01182", CardType::Treachery, 2),
+        ("01164", CardType::Treachery, 2),
+        ("01166", CardType::Treachery, 3),
+    ];
+    let mut seq = 1usize;
+    for &(code, ctype, copies) in enc_specs {
+        for _ in 0..copies {
+            let cid = format!("c_db_enc_{seq:02}");
+            seq += 1;
+            snap.data.board.cards.insert(
+                cid.clone(),
+                Card {
+                    id: cid.clone(),
+                    definition_id: code.into(),
+                    card_type: ctype,
+                    face: Face::A,
+                    ..Card::default()
+                },
+            );
+            enc_ids.push(cid);
+        }
+    }
+
+    snap.data.board.regions.insert(
+        "region_set_aside".into(),
+        Region {
+            id: "region_set_aside".into(),
+            place: "set_aside".into(),
+            card_ids: set_aside_ids,
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_collection".into(),
+        Region {
+            id: "region_collection".into(),
+            place: "collection".into(),
+            card_ids: vec![
+                "loc_ritual_site".into(),
+                "c_umordhoth".into(),
+                "c_priest".into(),
+                "c_lita".into(),
+            ],
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_encounter_deck".into(),
+        Region {
+            id: "region_encounter_deck".into(),
+            shape: RegionShape::Deck,
+            place: "encounter_deck".into(),
+            card_ids: enc_ids,
+            ..Region::default()
+        },
+    );
+    snap.data.board.regions.insert(
+        "region_encounter_discard".into(),
+        Region {
+            id: "region_encounter_discard".into(),
+            place: "encounter_discard".into(),
+            ..Region::default()
+        },
+    );
+
+    snap.data.framework.current_act_id = "c_act1".into();
+    snap.data.framework.current_agenda_id = "c_agenda1".into();
+    snap.data
+        .facts
+        .chronicle
+        .remembered
+        .insert("campaign_id".into(), "night_of_the_zealot".into());
+    snap.data
+        .facts
+        .chronicle
+        .remembered
+        .insert("scenario_id".into(), "the_devourer_below".into());
+    snap.run.framework.step = "SETUP".into();
+
+    defs.insert(
+        "01142",
+        PrintedProfile {
+            title: "The Devourer Below".into(),
+            card_type: Some(CardType::Asset),
+            is_scenario_ref: true,
+            ..PrintedProfile::default()
+        },
+    );
+    for (code, title) in [
+        ("01149", "Main Path"),
+        ("01150", "Arkham Woods"),
+        ("01151", "Arkham Woods"),
+        ("01152", "Arkham Woods"),
+        ("01153", "Arkham Woods"),
+        ("01154", "Arkham Woods"),
+        ("01155", "Arkham Woods"),
+    ] {
+        defs.insert(
+            code,
+            PrintedProfile {
+                title: title.into(),
+                card_type: Some(CardType::Location),
+                shroud: 2,
+                printed_clues: 1,
+                traits: BTreeSet::from(["Woods".into()]),
+                ..PrintedProfile::default()
+            },
+        );
+    }
+    defs.insert(
+        "01157",
+        PrintedProfile {
+            title: "Umôrdhoth".into(),
+            card_type: Some(CardType::Enemy),
+            health: 6,
+            enemy_fight: 5,
+            enemy_evade: 6,
+            enemy_damage: 3,
+            enemy_horror: 3,
+            keywords: BTreeSet::from(["massive".into()]),
+            traits: BTreeSet::from(["Ancient One".into(), "Elite".into()]),
+            ..PrintedProfile::default()
+        },
+    );
+    (snap, defs)
+}

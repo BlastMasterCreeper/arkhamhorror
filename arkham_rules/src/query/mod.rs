@@ -88,6 +88,7 @@ fn apply_op(current: i32, fold: &ModifierPayload) -> i32 {
         "add" => current.saturating_add(fold.value),
         "sub" => current.saturating_sub(fold.value),
         "set" => fold.value,
+        "negate" => current.saturating_neg(),
         _ => current,
     }
 }

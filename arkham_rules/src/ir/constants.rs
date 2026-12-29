@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::eval::{card_zone_of, eval_expr, zone_matches, IrEnv, IrVal};
+use super::eval::{card_zone_of, eval_expr, eval_expr_with_corpus, zone_matches, IrEnv, IrVal};
 use super::schema::{IrCorpus, IrStmt};
-use crate::characteristic::DefinitionTable;
-use crate::world::{CardType, Snapshot};
+use crate::characteristic::{effective_traits, BlankMask, BlankTable, DefinitionTable};
+use crate::world::{CardType, PolicyBody, Snapshot, Subject};
 
 /// Resolve the investigator hosting `card_id` when it sits in a `threat_area` or `play_area`,
 /// falling back to `card.controller_id`.
@@ -95,7 +95,8 @@ fn register_matches_bearer(
 
 /// Fold all active in-play `constant` stat modifiers (`op: "add" | "sub"`) targeting
 /// `bearer_id` for `stat_name` (e.g. `"skill_intellect"`, `"skill_combat"`, `"shroud"`,
-/// `"enemy_fight"`, `"enemy_evade"`). Also folds `"all_skills"` for any `"skill_*"` stat.
+/// `"enemy_fight"`, `"enemy_evade"`, `"sanity"`). Also folds `"all_skills"` for any `"skill_*"` stat.
+/// Skips printed constant abilities on cards whose text box is currently blanked.
 pub fn eval_constant_stat_delta(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -104,9 +105,17 @@ pub fn eval_constant_stat_delta(
     stat_name: &str,
     step_env: &BTreeMap<String, IrVal>,
 ) -> i32 {
+    let blanks = build_blank_table(snap, defs, corpus);
     let mut delta: i32 = 0;
     for (cid, card) in &snap.data.board.cards {
         if !is_card_active_in_play(snap, defs, cid) {
+            continue;
+        }
+        if blanks
+            .by_card
+            .get(cid)
+            .is_some_and(|m| m.abilities)
+        {
             continue;
         }
         for ab in corpus.for_card(&card.definition_id) {
@@ -114,7 +123,7 @@ pub fn eval_constant_stat_delta(
                 continue;
             }
             let env = build_constant_env(snap, cid, step_env);
-            if !eval_expr(snap, defs, &env, &ab.condition).as_bool() {
+            if !eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool() {
                 continue;
             }
             for stmt in &ab.effects {
@@ -141,7 +150,7 @@ pub fn eval_constant_stat_delta(
                 }
                 let val = reg
                     .get("value")
-                    .map(|v| eval_expr(snap, defs, &env, v).as_i64() as i32)
+                    .map(|v| eval_expr_with_corpus(snap, defs, Some(corpus), &env, v).as_i64() as i32)
                     .unwrap_or(0);
                 let op = reg.get("op").and_then(Value::as_str).unwrap_or("add");
                 match op {
@@ -154,8 +163,8 @@ pub fn eval_constant_stat_delta(
     delta
 }
 
-/// True if any active in-play `constant` ability registers `restriction == restriction_name`
-/// on `bearer_id` (e.g. `"forbid_play_asset_or_event"`, `"forbid_move_into"`, `"forbid_investigate"`).
+/// True if any active in-play `constant` ability OR runtime duration policy registers
+/// `restriction == restriction_name` on `bearer_id`.
 pub fn has_constant_restriction(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -163,9 +172,79 @@ pub fn has_constant_restriction(
     bearer_id: &str,
     restriction_name: &str,
 ) -> bool {
+    has_active_restriction(snap, defs, corpus, bearer_id, restriction_name, None)
+}
+
+/// Unified restriction query across both runtime duration policies (`01510` On the Lam,
+/// `01585` Will to Survive, `01555` Cat Burglar, Peril, Hidden) and active in-play
+/// `constant` abilities (`01538` Barricade, `01121b` Masked Hunter, `01509` Necronomicon,
+/// `01165` Dissonant Voices, `01174` Locked Door, `01115` Parlor).
+///
+/// When `context_card_id` is supplied (e.g. an attacking/moving enemy or acting investigator),
+/// honors `exclude_trait` (e.g. `"Elite"`) and `except` (e.g. Peril drawer exemption).
+pub fn has_active_restriction(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    bearer_id: &str,
+    restriction_name: &str,
+    context_card_id: Option<&str>,
+) -> bool {
+    let want_tag = format!("restriction:{restriction_name}");
+    let blanks = build_blank_table(snap, defs, corpus);
+    let excluded_by_trait = |reg: &Value| -> bool {
+        let Some(ex_trait) = reg.get("exclude_trait").and_then(Value::as_str) else {
+            return false;
+        };
+        let Some(ctx_cid) = context_card_id else {
+            return false;
+        };
+        effective_traits(&snap.data, defs, Some(&blanks), ctx_cid)
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(ex_trait))
+    };
+
+    // 1. Runtime duration / keyword policies stored in `snap.data.constraints.policies`
+    for (pid, pol) in &snap.data.constraints.policies {
+        let PolicyBody::FoldStat { fold } = &pol.body else {
+            continue;
+        };
+        if fold.stat != want_tag {
+            continue;
+        }
+        let bearer_ok = bearer_id.is_empty()
+            || pol.shell.bound_id == bearer_id
+            || matches!(pol.shell.subject, Subject::Matching { .. });
+        if !bearer_ok {
+            continue;
+        }
+        if let Some(ctx_cid) = context_card_id {
+            if !fold.plan_kind.is_empty() && fold.plan_kind == ctx_cid {
+                continue;
+            }
+        }
+        if let Some(raw_json) = snap
+            .run
+            .memory
+            .get("ir_policies")
+            .and_then(|m| m.get(pid))
+        {
+            if let Ok(reg) = serde_json::from_str::<Value>(raw_json) {
+                if excluded_by_trait(&reg) {
+                    continue;
+                }
+            }
+        }
+        return true;
+    }
+
+    // 2. Active in-play `constant` abilities
     let empty_env = BTreeMap::new();
     for (cid, card) in &snap.data.board.cards {
         if !is_card_active_in_play(snap, defs, cid) {
+            continue;
+        }
+        if blanks.by_card.get(cid).is_some_and(|m| m.abilities) {
             continue;
         }
         for ab in corpus.for_card(&card.definition_id) {
@@ -173,7 +252,7 @@ pub fn has_constant_restriction(
                 continue;
             }
             let env = build_constant_env(snap, cid, &empty_env);
-            if !eval_expr(snap, defs, &env, &ab.condition).as_bool() {
+            if !eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool() {
                 continue;
             }
             for stmt in &ab.effects {
@@ -183,13 +262,472 @@ pub fn has_constant_restriction(
                 if reg.get("restriction").and_then(Value::as_str) != Some(restriction_name) {
                     continue;
                 }
-                if register_matches_bearer(snap, defs, &env, reg, bearer_id) {
-                    return true;
+                if !bearer_id.is_empty() && !register_matches_bearer(snap, defs, &env, reg, bearer_id)
+                {
+                    continue;
                 }
+                if excluded_by_trait(reg) {
+                    continue;
+                }
+                return true;
             }
         }
     }
     false
+}
+
+/// Construct a live [`BlankTable`] from all active `rule: "blank_text_box"` policies
+/// (both duration policies like `01568` Mind Wipe and constant abilities like `01603` Stubborn Detective).
+pub fn build_blank_table(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+) -> BlankTable {
+    let mut table = BlankTable::default();
+    let mask = BlankMask {
+        traits: false,
+        keywords: true,
+        icons: false,
+        abilities: true,
+    };
+
+    // 1. Runtime duration policies (`01568` Mind Wipe)
+    for pol in snap.data.constraints.policies.values() {
+        let PolicyBody::FoldStat { fold } = &pol.body else {
+            continue;
+        };
+        if fold.stat == "rule:blank_text_box" && !pol.shell.bound_id.is_empty() {
+            table.by_card.insert(pol.shell.bound_id.clone(), mask.clone());
+        }
+    }
+
+    // 2. Active in-play `constant` abilities (`01603` Stubborn Detective)
+    let empty_env = BTreeMap::new();
+    for (cid, card) in &snap.data.board.cards {
+        if !is_card_active_in_play(snap, defs, cid) {
+            continue;
+        }
+        if table.by_card.get(cid).is_some_and(|m| m.abilities) {
+            continue;
+        }
+        for ab in corpus.for_card(&card.definition_id) {
+            if ab.ability_kind != "constant" {
+                continue;
+            }
+            let has_blank_stmt = ab.effects.iter().any(|s| {
+                matches!(s, IrStmt::Register(r) if r.get("rule").and_then(Value::as_str) == Some("blank_text_box"))
+            });
+            if !has_blank_stmt {
+                continue;
+            }
+            let env = build_constant_env(snap, cid, &empty_env);
+            if !eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool() {
+                continue;
+            }
+            for stmt in &ab.effects {
+                let IrStmt::Register(reg) = stmt else {
+                    continue;
+                };
+                if reg.get("rule").and_then(Value::as_str) != Some("blank_text_box") {
+                    continue;
+                }
+                if let Some(bearer_raw) = reg.get("bearer") {
+                    for bid in env.resolve_arg(snap, defs, bearer_raw).as_id_list() {
+                        if !bid.is_empty() {
+                            table.by_card.insert(bid, mask.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    table
+}
+
+/// Query all active registered `rule == rule_name` JSON payloads for `bearer_id`
+/// (empty `bearer_id` matches any bearer). Checks both runtime policies and `constant` abilities.
+pub fn active_rule_payloads(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    bearer_id: &str,
+    rule_name: &str,
+    step_env: &BTreeMap<String, IrVal>,
+    include_in_hand: bool,
+) -> Vec<(String, Value)> {
+    let mut out = Vec::new();
+    let want_tag = format!("rule:{rule_name}");
+
+    // 1. Runtime duration policies
+    for (pid, pol) in &snap.data.constraints.policies {
+        let PolicyBody::FoldStat { fold } = &pol.body else {
+            continue;
+        };
+        if fold.stat != want_tag {
+            continue;
+        }
+        let bearer_ok = bearer_id.is_empty()
+            || pol.shell.bound_id == bearer_id
+            || matches!(pol.shell.subject, Subject::Matching { .. });
+        if !bearer_ok {
+            continue;
+        }
+        let reg = snap
+            .run
+            .memory
+            .get("ir_policies")
+            .and_then(|m| m.get(pid))
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .unwrap_or_else(|| serde_json::json!({ "rule": rule_name }));
+        out.push((pol.shell.source_card_id.clone(), reg));
+    }
+
+    // 2. Active `constant` abilities
+    let blanks = if rule_name == "blank_text_box" {
+        BlankTable::default()
+    } else {
+        build_blank_table(snap, defs, corpus)
+    };
+    for (cid, card) in &snap.data.board.cards {
+        let in_play = is_card_active_in_play(snap, defs, cid);
+        let in_hand = include_in_hand && card_zone_of(snap, cid) == Some("hand");
+        if !in_play && !in_hand {
+            continue;
+        }
+        if in_play && blanks.by_card.get(cid).is_some_and(|m| m.abilities) {
+            continue;
+        }
+        for ab in corpus.for_card(&card.definition_id) {
+            if ab.ability_kind != "constant" {
+                continue;
+            }
+            if !in_play && ab.active_zone.as_deref() != Some("hand") {
+                continue;
+            }
+            let has_rule = ab.effects.iter().any(|s| {
+                matches!(s, IrStmt::Register(r) if r.get("rule").and_then(Value::as_str) == Some(rule_name))
+            });
+            if !has_rule {
+                continue;
+            }
+            let env = build_constant_env(snap, cid, step_env);
+            if !eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool() {
+                continue;
+            }
+            for stmt in &ab.effects {
+                let IrStmt::Register(reg) = stmt else {
+                    continue;
+                };
+                if reg.get("rule").and_then(Value::as_str) != Some(rule_name) {
+                    continue;
+                }
+                if !bearer_id.is_empty() && !register_matches_bearer(snap, defs, &env, reg, bearer_id)
+                {
+                    continue;
+                }
+                out.push((cid.clone(), reg.clone()));
+            }
+        }
+    }
+    out
+}
+
+pub fn has_active_rule(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    bearer_id: &str,
+    rule_name: &str,
+    step_env: &BTreeMap<String, IrVal>,
+) -> bool {
+    !active_rule_payloads(snap, defs, corpus, bearer_id, rule_name, step_env, false).is_empty()
+}
+
+/// Max copies of `card_id` allowed committed per skill test (`01589`–`01593`: `max: 1`).
+pub fn max_committed_per_test(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    card_id: &str,
+) -> Option<usize> {
+    let empty = BTreeMap::new();
+    active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        card_id,
+        "max_committed_per_test",
+        &empty,
+        true,
+    )
+    .into_iter()
+    .filter_map(|(_, reg)| reg.get("max").and_then(Value::as_u64).map(|n| n as usize))
+    .min()
+}
+
+/// True if `card_id` may only be committed to a skill test its controller is performing (`01553`).
+pub fn is_commit_only_own_test(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    card_id: &str,
+) -> bool {
+    let empty = BTreeMap::new();
+    !active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        card_id,
+        "commit_only_own_test",
+        &empty,
+        true,
+    )
+    .is_empty()
+}
+
+/// Token kind that triggers auto-discard when depleted to 0 (`01519`, `01683`, `01558`, `01571`, `01687`).
+pub fn discard_if_zero_token_kind(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    card_id: &str,
+) -> Option<String> {
+    let empty = BTreeMap::new();
+    active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        card_id,
+        "discard_if_zero_token",
+        &empty,
+        false,
+    )
+    .into_iter()
+    .find_map(|(_, reg)| reg.get("token").and_then(Value::as_str).map(ToString::to_string))
+}
+
+/// Alternate skill required when investigating `loc_id` (`01152`/`01153`/`01154` Arkham Woods).
+pub fn override_investigation_skill(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    loc_id: &str,
+) -> Option<String> {
+    let empty = BTreeMap::new();
+    active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        loc_id,
+        "override_investigation_skill",
+        &empty,
+        false,
+    )
+    .into_iter()
+    .find_map(|(_, reg)| reg.get("skill").and_then(Value::as_str).map(ToString::to_string))
+}
+
+/// Effective substituted skill for `inv_id` (e.g. `01536` Mind over Matter: `intellect` for `combat`/`agility`).
+pub fn effective_substituted_skill(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    inv_id: &str,
+    base_skill: &str,
+) -> String {
+    let empty = BTreeMap::new();
+    for (_, reg) in active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        inv_id,
+        "substitute_skill",
+        &empty,
+        false,
+    ) {
+        let replaces = reg
+            .get("for_skills")
+            .and_then(Value::as_array)
+            .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(base_skill)));
+        if replaces {
+            if let Some(sub) = reg.get("skill").and_then(Value::as_str) {
+                return sub.to_string();
+            }
+        }
+    }
+    base_skill.to_string()
+}
+
+/// Effective chaos token kind after active `treat_chaos_token` rules (e.g. `01509` Necronomicon).
+pub fn treat_chaos_token_as(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    inv_id: &str,
+    token_kind: &str,
+) -> String {
+    let empty = BTreeMap::new();
+    for (_, reg) in active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        inv_id,
+        "treat_chaos_token",
+        &empty,
+        false,
+    ) {
+        if reg.get("from_token").and_then(Value::as_str) == Some(token_kind) {
+            if let Some(as_tok) = reg.get("as_token").and_then(Value::as_str) {
+                return as_tok.to_string();
+            }
+        }
+    }
+    token_kind.to_string()
+}
+
+/// True if an active `double_negative_chaos_modifiers` rule applies to this skill test (`01172`).
+pub fn has_double_negative_chaos_modifiers(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    step_env: &BTreeMap<String, IrVal>,
+) -> bool {
+    let test_enemy = step_env.get("enemy").and_then(IrVal::as_str);
+    active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        "",
+        "double_negative_chaos_modifiers",
+        step_env,
+        false,
+    )
+    .into_iter()
+    .any(|(src_cid, _)| test_enemy.is_none_or(|e| e == src_cid))
+}
+
+/// Effective connected location ids for `loc_id`, combining printed `Card.connections` with
+/// dynamic in-play `rule: "connect_locations"` abilities (e.g. `01149` Main Path <-> all Woods).
+pub fn effective_location_connections(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    loc_id: &str,
+) -> Vec<String> {
+    let mut conns = snap
+        .data
+        .board
+        .cards
+        .get(loc_id)
+        .map(|c| c.connections.clone())
+        .unwrap_or_default();
+    let empty = BTreeMap::new();
+    for (src_cid, reg) in active_rule_payloads(
+        snap,
+        defs,
+        corpus,
+        "",
+        "connect_locations",
+        &empty,
+        false,
+    ) {
+        let env = build_constant_env(snap, &src_cid, &empty);
+        let targets = reg
+            .get("target")
+            .map(|t| eval_expr_with_corpus(snap, defs, Some(corpus), &env, t).as_id_list())
+            .unwrap_or_default();
+        if src_cid == loc_id {
+            for t in targets {
+                if t != loc_id && !conns.contains(&t) {
+                    conns.push(t);
+                }
+            }
+        } else if targets.iter().any(|t| t == loc_id) && !conns.contains(&src_cid) {
+            conns.push(src_cid);
+        }
+    }
+    conns
+}
+
+/// Evaluate active `constant` `stat: "additional_action"` bonuses for `inv_id`:
+/// returns `(unrestricted_extra_actions, restricted_trait_bonuses)` — e.g.
+/// Leo De Luca (`01548`/`01554`) grants `+1` general action, while Daisy (`01502`) grants
+/// `1` bonus action restricted to `"Tome"` cards.
+pub fn eval_constant_additional_actions(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    inv_id: &str,
+) -> (i32, Vec<String>) {
+    let blanks = build_blank_table(snap, defs, corpus);
+    let empty = BTreeMap::new();
+    let mut unrestricted = 0i32;
+    let mut restricted_traits = Vec::new();
+    for (cid, card) in &snap.data.board.cards {
+        if !is_card_active_in_play(snap, defs, cid) {
+            continue;
+        }
+        if blanks.by_card.get(cid).is_some_and(|m| m.abilities) {
+            continue;
+        }
+        for ab in corpus.for_card(&card.definition_id) {
+            if ab.ability_kind != "constant" {
+                continue;
+            }
+            let env = build_constant_env(snap, cid, &empty);
+            if !eval_expr_with_corpus(snap, defs, Some(corpus), &env, &ab.condition).as_bool() {
+                continue;
+            }
+            for stmt in &ab.effects {
+                let IrStmt::Register(reg) = stmt else {
+                    continue;
+                };
+                if reg.get("stat").and_then(Value::as_str) != Some("additional_action") {
+                    continue;
+                }
+                if !register_matches_bearer(snap, defs, &env, reg, inv_id) {
+                    continue;
+                }
+                let val = reg
+                    .get("value")
+                    .map(|v| eval_expr_with_corpus(snap, defs, Some(corpus), &env, v).as_i64() as i32)
+                    .unwrap_or(1);
+                if let Some(tr) = reg.get("restrict_trait").and_then(Value::as_str) {
+                    for _ in 0..val.max(0) {
+                        restricted_traits.push(tr.to_string());
+                    }
+                } else {
+                    unrestricted += val;
+                }
+            }
+        }
+    }
+    (unrestricted, restricted_traits)
+}
+
+/// Effective health incorporating both runtime `FoldStat` and in-play `constant` `health` modifiers.
+pub fn effective_health_with_constants(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    card_id: &str,
+    printed: i32,
+) -> i32 {
+    let cdelta = eval_constant_stat_delta(snap, defs, corpus, card_id, "health", &BTreeMap::new());
+    crate::defeat::effective_health(snap, card_id, printed + cdelta).max(0)
+}
+
+/// Effective sanity incorporating both runtime `FoldStat` and in-play `constant` `sanity` modifiers
+/// (e.g. `01182` Dreams of R'lyeh `-1 sanity`).
+pub fn effective_sanity_with_constants(
+    snap: &Snapshot,
+    defs: &DefinitionTable,
+    corpus: &IrCorpus,
+    card_id: &str,
+    printed: i32,
+) -> i32 {
+    let cdelta = eval_constant_stat_delta(snap, defs, corpus, card_id, "sanity", &BTreeMap::new());
+    crate::defeat::effective_sanity(snap, card_id, printed + cdelta).max(0)
 }
 
 /// Check active in-play `constant` abilities registering `rule: "first_action_extra_cost"`

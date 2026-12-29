@@ -335,15 +335,33 @@ impl RulesSession {
     /// Initialize an authoritative preset scenario (preserving loaded `ir_corpus` and
     /// ArkhamDB `base_defs`), returning the initial read-only [`ViewStateDto`].
     pub fn init_preset_scenario(&mut self, scenario_id: &str) -> Result<ViewStateDto, HostError> {
-        let (snap, fallback_defs) = match scenario_id {
+        let (mut snap, fallback_defs) = match scenario_id {
             "the_gathering" => preset::build_notz_the_gathering(),
             "the_gathering_full" => preset::build_notz_the_gathering_full(),
+            "the_midnight_masks" => preset::build_notz_the_midnight_masks(),
+            "the_devourer_below" => preset::build_notz_the_devourer_below(),
             other => {
                 return Err(HostError::Ir(format!(
                     "unknown preset scenario_id: {other}"
                 )))
             }
         };
+        let canonical_sid = match scenario_id {
+            "the_gathering" | "the_gathering_full" => "the_gathering",
+            other => other,
+        };
+        snap.data
+            .facts
+            .chronicle
+            .remembered
+            .entry("campaign_id".into())
+            .or_insert_with(|| "night_of_the_zealot".into());
+        snap.data
+            .facts
+            .chronicle
+            .remembered
+            .entry("scenario_id".into())
+            .or_insert_with(|| canonical_sid.into());
         self.snap = snap;
         self.snap.run.rng = crate::rng::RngState::with_seed(self.rng_mode, crate::rng::DEFAULT_ROOT_SEED);
         let mut merged = fallback_defs;
@@ -364,19 +382,49 @@ impl RulesSession {
         serde_json::to_string(&vs).map_err(|e| HostError::Json(e.to_string()))
     }
 
-    /// Execute full post-difficulty scenario Setup for *The Gathering* strictly through
+    /// Transition cleanly to the next Night of the Zealot scenario (`"the_midnight_masks"` or
+    /// `"the_devourer_below"`), carrying forward the full campaign chronicle (log entries,
+    /// physical/mental trauma, unspent XP, difficulty, and campaign state).
+    pub fn transition_to_next_scenario(
+        &mut self,
+        next_scenario_id: &str,
+    ) -> Result<ViewStateDto, HostError> {
+        let prev_chronicle = self.snap.data.facts.chronicle.clone();
+        let prev_bag = self.snap.data.chaos_bag.clone();
+        let _ = self.init_preset_scenario(next_scenario_id)?;
+        self.snap.data.facts.chronicle.log = prev_chronicle.log;
+        for (k, v) in prev_chronicle.remembered {
+            if k != "scenario_id" && k != "scenario_resolution" && k != "last_chaos_reveal" && k != "last_skill_test" {
+                self.snap.data.facts.chronicle.remembered.insert(k, v);
+            }
+        }
+        if !prev_bag.tokens.is_empty() {
+            self.snap.data.chaos_bag = prev_bag;
+        }
+        Ok(self.view_state())
+    }
+
+    /// Execute full post-difficulty scenario Setup strictly through
     /// canonical `fp-framework-rules-ir.json` + `fp-campaign-notz-ir.json` flows:
     /// `seq.setup(scenario_setup)` -> `seq.setup(starting_resources)` ->
-    /// `seq.setup(shuffle_investigator_decks)` -> `seq.mulligan(amount: 5)` (which automatically
-    /// sets aside opening weaknesses, opens the `mulligan_cards` PI, redraws, and shuffles!).
+    /// `seq.setup(shuffle_investigator_decks)` -> `seq.mulligan(amount: 5)`.
     pub fn run_opening_setup(&mut self, seed: u64) -> Result<InteractionStepDto, HostError> {
         let lead = self.snap.data.framework.lead_investigator_id.clone();
+        let scenario_id = self
+            .snap
+            .data
+            .facts
+            .chronicle
+            .remembered
+            .get("scenario_id")
+            .cloned()
+            .unwrap_or_else(|| "the_gathering".into());
         let chain = vec![
             IrStmt::Flow(FlowStmt {
                 flow_id: "seq.setup".into(),
                 env: BTreeMap::from([
                     ("step".into(), Value::String("scenario_setup".into())),
-                    ("scenario_id".into(), Value::String("the_gathering".into())),
+                    ("scenario_id".into(), Value::String(scenario_id)),
                 ]),
                 inserts: Vec::new(),
                 body: Vec::new(),
@@ -1008,6 +1056,10 @@ impl RulesSession {
                                     Some("fight")
                                 } else if entry_id.starts_with("basic:evade:") {
                                     Some("evade")
+                                } else if entry_id.starts_with("activate:") {
+                                    self.ir_corpus
+                                        .get(&entry.ability_id)
+                                        .and_then(|ab| ab.action_type.as_deref())
                                 } else {
                                     None
                                 };
@@ -1344,8 +1396,22 @@ impl RulesSession {
                 text: format!("打出支援《{code}》（花费 {eff_res} 资源）"),
                 round: self.snap.data.framework.round,
             });
-            // Run `crate::slot` overflow exact-cover reconciliation (and any AOO) on Asset enter play!
-            let mut exec = IrExecState::for_statements(aoo_stmts, inv_id, inv_id, seed);
+            // Run `seq.initiation` after-hooks (e.g. `01512` Heirloom of Hyperborea on Spell play),
+            // `crate::slot` overflow exact-cover reconciliation, and any AOO on Asset enter play!
+            let mut chain = aoo_stmts;
+            chain.push(IrStmt::Flow(FlowStmt {
+                flow_id: "seq.initiation".into(),
+                env: BTreeMap::from([
+                    ("_after_only".into(), Value::Bool(true)),
+                    ("ability_kind".into(), Value::String("play".into())),
+                    ("card".into(), Value::String(card_id.into())),
+                    ("subject".into(), Value::String(card_id.into())),
+                    ("investigator".into(), Value::String(inv_id.into())),
+                ]),
+                inserts: Vec::new(),
+                body: Vec::new(),
+            }));
+            let mut exec = IrExecState::for_statements(chain, inv_id, inv_id, seed);
             exec.push_slot_reconcile(inv_id, card_id);
             return self.drive_ir_exec(exec);
         }
@@ -1360,23 +1426,31 @@ impl RulesSession {
             round: self.snap.data.framework.round,
         });
 
+        let init_after_stmt = IrStmt::Flow(FlowStmt {
+            flow_id: "seq.initiation".into(),
+            env: BTreeMap::from([
+                ("_after_only".into(), Value::Bool(true)),
+                ("ability_kind".into(), Value::String("play".into())),
+                ("card".into(), Value::String(card_id.into())),
+                ("subject".into(), Value::String(card_id.into())),
+                ("investigator".into(), Value::String(inv_id.into())),
+            ]),
+            inserts: Vec::new(),
+            body: Vec::new(),
+        });
         if let Some(ab_id) = ability_id {
-            if !aoo_stmts.is_empty() {
-                if let Some(ab) = self.ir_corpus.get(ab_id).cloned() {
-                    let mut chain = aoo_stmts;
-                    chain.extend(ab.costs);
-                    chain.extend(ab.effects);
-                    let exec = IrExecState::for_statements(chain, card_id, inv_id, seed);
-                    return self.drive_ir_exec(exec);
-                }
+            if let Some(ab) = self.ir_corpus.get(ab_id).cloned() {
+                let mut chain = aoo_stmts;
+                chain.extend(ab.costs);
+                chain.extend(ab.effects);
+                chain.push(init_after_stmt);
+                let exec = IrExecState::for_statements(chain, card_id, inv_id, seed);
+                return self.drive_ir_exec(exec);
             }
             return self.trigger_ability(ab_id, card_id, inv_id, BTreeMap::new(), seed);
         }
-        Ok(IrRunOutcome::Done {
-            gen: self.snap.gen,
-            created: true,
-            trace: vec![format!("play_card:{card_id}:cost={eff_res}")],
-        })
+        let exec = IrExecState::for_statements(vec![init_after_stmt], card_id, inv_id, seed);
+        self.drive_ir_exec(exec)
     }
 
     fn dispatch_action_window_entry(
@@ -1590,6 +1664,78 @@ impl RulesSession {
                 round: self.snap.data.framework.round,
             });
         }
+        if let Some(ab) = self.ir_corpus.get(ability_id).cloned() {
+            // Record `limit` usage (`once_per`, `group_once_per`, `n/per`) for action-window activations!
+            crate::ir::record_limit_use_in_snap(&mut self.snap, &ab, card_id);
+            // If this `[action]` used a restricted trait bonus action (e.g. Daisy `01502` Tome action),
+            // consume 1 use of that turn-scoped trait bonus counter!
+            if ab.ability_kind == "action" {
+                let (_, bonus_traits) = crate::ir::eval_constant_additional_actions(
+                    &self.snap,
+                    &self.defs,
+                    &self.ir_corpus,
+                    inv_id,
+                );
+                let blanks =
+                    crate::ir::build_blank_table(&self.snap, &self.defs, &self.ir_corpus);
+                let card_traits = crate::characteristic::effective_traits(
+                    &self.snap.data,
+                    &self.defs,
+                    Some(&blanks),
+                    card_id,
+                );
+                for tr in &bonus_traits {
+                    if card_traits.iter().any(|ct| ct.eq_ignore_ascii_case(tr)) {
+                        let cap = bonus_traits
+                            .iter()
+                            .filter(|x| x.eq_ignore_ascii_case(tr))
+                            .count() as i32;
+                        let key =
+                            format!("bonus_trait_action:{inv_id}:{}", tr.to_ascii_lowercase());
+                        let entry = self
+                            .snap
+                            .data
+                            .limits
+                            .counters
+                            .entry(key.clone())
+                            .or_insert_with(|| crate::world::LimitCounter {
+                                limit_key: key,
+                                spec_id: "additional_action".into(),
+                                period: "turn".into(),
+                                cap,
+                                ..crate::world::LimitCounter::default()
+                            });
+                        if entry.used < cap {
+                            entry.used += 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            let skips_aoo = ab.ability_kind != "action"
+                || matches!(
+                    ab.action_type.as_deref(),
+                    Some("fight" | "evade" | "parley" | "resign")
+                )
+                || ab.effects.iter().any(|s| {
+                    matches!(
+                        s,
+                        IrStmt::Register(v)
+                            if v.get("restriction").and_then(Value::as_str) == Some("skip_aoo")
+                    )
+                });
+            let mut chain: Vec<IrStmt> = Vec::new();
+            chain.extend(ab.costs);
+            if !skips_aoo {
+                chain.extend(self.build_aoo_statements(inv_id));
+            }
+            chain.extend(ab.effects);
+            chain.push(IrStmt::Unregister(serde_json::json!({
+                "lifetime": "this_action"
+            })));
+            let exec = IrExecState::for_statements(chain, card_id, inv_id, seed);
+            return self.drive_ir_exec(exec);
+        }
         self.trigger_ability(ability_id, card_id, inv_id, BTreeMap::new(), seed)
     }
 
@@ -1677,6 +1823,16 @@ impl RulesSession {
     }
 
     fn build_aoo_statements(&self, inv_id: &str) -> Vec<IrStmt> {
+        if crate::ir::has_active_restriction(
+            &self.snap,
+            &self.defs,
+            &self.ir_corpus,
+            inv_id,
+            "skip_aoo",
+            None,
+        ) {
+            return Vec::new();
+        }
         let mut stmts = Vec::new();
         let ready_engaged: Vec<String> = self
             .snap
@@ -1696,7 +1852,15 @@ impl RulesSession {
                         .cards
                         .get(enemy_id)
                         .is_some_and(|c| !c.exhausted);
-                    if ready {
+                    let forbidden = crate::ir::has_active_restriction(
+                        &self.snap,
+                        &self.defs,
+                        &self.ir_corpus,
+                        inv_id,
+                        "forbid_enemy_attack",
+                        Some(enemy_id),
+                    );
+                    if ready && !forbidden {
                         Some(enemy_id.clone())
                     } else {
                         None
@@ -1867,16 +2031,35 @@ impl RulesSession {
         }));
 
         // ==================== Phase 2: Round N+1 Investigation Begins ====================
-        // Refill 3 action points BEFORE `phase_begins` so the Investigation phase banner visibly
-        // shows `3/3` action pips lighting up in sync with the phase cursor arriving at Ⅱ 调查!
+        // `framework:inv_2_2` (`seq.investigation(turn_begins)`) refills the base 3 actions and
+        // opens the turn-start trigger window (`01510` On the Lam). Add any constant `additional_action`
+        // (`01548`/`01554` Leo De Luca) on top, BEFORE `phase_begins` so the Investigation banner
+        // visibly displays the full action budget!
         for inv_id in &inv_ids {
-            chain.push(IrStmt::TransferMarker(crate::ir::TransferMarkerStmt {
-                kind: Value::String("action".into()),
-                amount: Value::Number(3.into()),
-                from: Value::String(crate::world::TOKEN_SUPPLY.into()),
-                to: Value::String(inv_id.clone()),
-            }));
+            let (extra_actions, _) = crate::ir::eval_constant_additional_actions(
+                &self.snap,
+                &self.defs,
+                &self.ir_corpus,
+                inv_id,
+            );
+            if extra_actions > 0 {
+                chain.push(IrStmt::TransferMarker(crate::ir::TransferMarkerStmt {
+                    kind: Value::String("action".into()),
+                    amount: Value::Number(extra_actions.into()),
+                    from: Value::String(crate::world::TOKEN_SUPPLY.into()),
+                    to: Value::String(inv_id.clone()),
+                }));
+            }
         }
+        chain.push(IrStmt::Flow(FlowStmt {
+            flow_id: "seq.investigation".into(),
+            env: BTreeMap::from([
+                ("step".into(), Value::String("turn_begins".into())),
+                ("investigator".into(), Value::String(lead.clone())),
+            ]),
+            inserts: Vec::new(),
+            body: Vec::new(),
+        }));
         chain.push(IrStmt::Flow(FlowStmt {
             flow_id: "seq.investigation".into(),
             env: BTreeMap::from([("step".into(), Value::String("phase_begins".into()))]),

@@ -93,6 +93,7 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
     let text = v.get("text").and_then(Value::as_str).unwrap_or("");
     let keywords = parse_keywords_from_text(text);
     let uses = parse_uses_from_text(text);
+    let prey = parse_prey_from_text(text);
 
     let mut skills = BTreeMap::new();
     let mut icon_counts = BTreeMap::new();
@@ -222,7 +223,7 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
         enemy_evade,
         enemy_damage,
         enemy_horror,
-        prey: None,
+        prey,
         skills,
         title,
         victory,
@@ -405,6 +406,54 @@ fn parse_uses_from_text(text: &str) -> Option<(String, i32)> {
         norm_kind
     };
     Some((norm_kind, count))
+}
+
+fn parse_prey_from_text(text: &str) -> Option<crate::prey::PreyInstruction> {
+    use crate::prey::PreyInstruction;
+    for line in text.lines() {
+        let clean = line
+            .replace("<b>", "")
+            .replace("</b>", "")
+            .replace("<i>", "")
+            .replace("</i>", "");
+        let lower = clean.to_ascii_lowercase();
+        let Some(idx) = lower.find("prey") else {
+            continue;
+        };
+        let rest = lower[idx + 4..].trim_start_matches(|c: char| {
+            c.is_whitespace() || c == '-' || c == '–' || c == '—' || c == ':'
+        });
+        let clause = rest.split('.').next().unwrap_or(rest).trim();
+        for skill in ["willpower", "intellect", "combat", "agility"] {
+            if clause.contains(&format!("lowest [{skill}]"))
+                || clause.contains(&format!("lowest {skill}"))
+            {
+                return Some(PreyInstruction::LowestSkill {
+                    skill: skill.into(),
+                });
+            }
+            if clause.contains(&format!("highest [{skill}]"))
+                || clause.contains(&format!("highest {skill}"))
+            {
+                return Some(PreyInstruction::HighestSkill {
+                    skill: skill.into(),
+                });
+            }
+        }
+        if clause.contains("most clues") {
+            return Some(PreyInstruction::MostClues);
+        }
+        if clause.contains("fewest clues") {
+            return Some(PreyInstruction::FewestClues);
+        }
+        if clause.contains("most resources") {
+            return Some(PreyInstruction::MostResources);
+        }
+        if clause.contains("fewest resources") {
+            return Some(PreyInstruction::FewestResources);
+        }
+    }
+    None
 }
 
 #[cfg(test)]

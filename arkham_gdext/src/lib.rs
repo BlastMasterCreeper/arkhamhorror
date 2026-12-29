@@ -288,7 +288,7 @@ impl RulesBridge {
         }
     }
 
-    /// Initialize an authoritative preset scenario (e.g. `"the_gathering"`). Returns initial `ViewStateDto` JSON or `ERR:...`.
+    /// Initialize an authoritative preset scenario (`"the_gathering_full"`, `"the_midnight_masks"`, `"the_devourer_below"`). Returns initial `ViewStateDto` JSON or `ERR:...`.
     #[func]
     fn init_preset_scenario_json(&mut self, scenario_id: GString) -> GString {
         match self
@@ -296,6 +296,18 @@ impl RulesBridge {
             .init_preset_scenario_json(&scenario_id.to_string())
         {
             Ok(s) => GString::from(s.as_str()),
+            Err(e) => GString::from(format!("ERR:{e}").as_str()),
+        }
+    }
+
+    /// Transition cleanly to the next Night of the Zealot scenario while preserving campaign chronicle, trauma & XP.
+    #[func]
+    fn transition_to_next_scenario_json(&mut self, next_scenario_id: GString) -> GString {
+        match self
+            .session
+            .transition_to_next_scenario(&next_scenario_id.to_string())
+        {
+            Ok(vs) => GString::from(serde_json::to_string(&vs).unwrap_or_default().as_str()),
             Err(e) => GString::from(format!("ERR:{e}").as_str()),
         }
     }
