@@ -2894,3 +2894,324 @@ fn multiple_responses_at_same_timing_window_return_and_continue_responding() {
         "Drew 1 card from Rabbit's Foot and discarded 1 card (Look what I found!) -> net hand size unchanged"
     );
 }
+
+#[test]
+fn paced_phase_banners_undo_skips_non_decisions_and_comprehensive_chronicle_log() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    session.set_interactive_reveal_prompts(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+    session.set_rng_seed(20261229);
+
+    // 1. Pick difficulty ("standard") + run opening setup -> Mulligan
+    let diff_pi = match session
+        .trigger_flow_json(
+            "seq.campaign",
+            r#"{"step":"campaign_setup","campaign_id":"night_of_the_zealot"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap()
+    {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected picked_difficulty, got {other:?}"),
+    };
+    assert_eq!(session.undo_depth(), 0, "Difficulty screen starts with 0 undo depth");
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: diff_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("standard".into()),
+            },
+        })
+        .unwrap();
+    let _mul_pi = match session.run_opening_setup(2).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected mulligan_cards, got {other:?}"),
+    };
+    assert_eq!(session.undo_depth(), 1, "Mulligan can undo back to difficulty selection");
+
+    // Verify Undo from Mulligan cleanly returns to picked_difficulty and can proceed again!
+    assert!(session.undo());
+    assert_eq!(
+        session.pending_interaction().unwrap().prompt,
+        "picked_difficulty"
+    );
+    let diff_id2 = session.pending_interaction().unwrap().interaction_id.clone();
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: diff_id2,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("standard".into()),
+            },
+        })
+        .unwrap();
+    let mul_pi2 = match session.run_opening_setup(3).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected mulligan_cards after redo, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: mul_pi2.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+        })
+        .unwrap();
+    assert_eq!(session.undo_depth(), 2);
+
+    // 2. Round 1: Investigate Study -> commit_cards -> chaos_token_reveal (non-decision!) -> Undo skips chaos_token_reveal!
+    let pw1 = match session.open_action_window("inv_roland", 10).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected Round 1 action window, got {other:?}"),
+    };
+    let st2_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw1.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:investigate:loc_study".into()),
+            },
+        })
+        .unwrap();
+    let depth_before_st3 = session.undo_depth();
+    let chaos_pi = match st2_step {
+        InteractionStepDto::NeedInteraction { interaction, .. }
+            if interaction.prompt == "commit_cards" =>
+        {
+            match session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: interaction.interaction_id,
+                    payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+                })
+                .unwrap()
+            {
+                InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+                other => panic!("expected chaos_token_reveal, got {other:?}"),
+            }
+        }
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected commit_cards or chaos_token_reveal, got {other:?}"),
+    };
+    assert_eq!(chaos_pi.prompt, "chaos_token_reveal");
+    let depth_at_chaos = session.undo_depth();
+    assert!(depth_at_chaos >= depth_before_st3);
+
+    // Submitting `chaos_token_reveal` MUST NOT push an undo checkpoint!
+    let mut after_chaos = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: chaos_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedOption {
+                option_id: Some("continue".into()),
+            },
+        })
+        .unwrap();
+    assert_eq!(
+        session.undo_depth(),
+        depth_at_chaos,
+        "chaos_token_reveal must NOT push an undo checkpoint!"
+    );
+    while let InteractionStepDto::NeedInteraction { .. } = after_chaos {
+        after_chaos = session.resolve_interaction_timeout(11).unwrap();
+    }
+
+    // Pressing Undo after chaos_token_reveal finished MUST land on real decision (`commit_cards` or `investigation_action_window`), NEVER `chaos_token_reveal`!
+    assert!(session.undo());
+    let undone_prompt = session
+        .pending_interaction()
+        .map(|r| r.prompt.clone())
+        .unwrap_or_default();
+    assert_ne!(
+        undone_prompt, "chaos_token_reveal",
+        "Undo must NEVER bounce back into auto-dwell chaos_token_reveal!"
+    );
+    assert!(
+        undone_prompt == "commit_cards" || undone_prompt == "investigation_action_window",
+        "Unexpected undo landing prompt: {undone_prompt}"
+    );
+    // Roll back to `investigation_action_window` if landed on `commit_cards`
+    if undone_prompt == "commit_cards" {
+        assert!(session.undo());
+        assert_eq!(
+            session.pending_interaction().unwrap().prompt,
+            "investigation_action_window"
+        );
+    }
+
+    // 3. Take 1 basic action (gain resource) and then End Turn -> watch ALL 4 paced phase banners!
+    let pw_res = session.pending_interaction().unwrap().interaction_id.clone();
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_res,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:resource".into()),
+            },
+        })
+        .unwrap();
+    let pw_end = match session.open_action_window("inv_roland", 12).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window before end turn, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw_end.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:end_turn".into()),
+            },
+        })
+        .unwrap();
+    let depth_after_end_turn = session.undo_depth();
+
+    // Advance Round with `interactive_reveal_prompts = true`:
+    // Must step visibly through `phase_banner:ENEMY:1` -> `phase_banner:UPKEEP:1` -> `phase_banner:MYTHOS:2` -> `encounter_reveal:*` -> `phase_banner:INVESTIGATION:2`!
+    let mut seen_banners: Vec<(String, String)> = Vec::new();
+    let mut saw_encounter_reveal = false;
+    let mut cur_step: Option<arkham_rules::interaction::InteractionRequest> =
+        match session.advance_round(20).unwrap() {
+        IrRunOutcome::NeedInteraction { interaction, .. } => Some(interaction),
+        other => panic!("expected first phase_banner:ENEMY, got {other:?}"),
+    };
+    let mut guard = 0;
+    while let Some(req) = cur_step {
+        guard += 1;
+        assert!(guard < 40, "phase advance loop exceeded guard");
+        let p = req.prompt.clone();
+        let step_name = session.view_state().phase_step.clone();
+        if p.starts_with("phase_banner:") {
+            seen_banners.push((p.clone(), step_name.clone()));
+            if p == "phase_banner:INVESTIGATION:2" {
+                assert_eq!(
+                    session.view_state().investigators[0].actions_remaining,
+                    3,
+                    "Investigation banner must show 3/3 action pips already refilled!"
+                );
+            }
+            if p == "phase_banner:MYTHOS:2" {
+                let ag_id = session.view_state().current_agenda_id.clone();
+                let doom = *session.view_state().cards[&ag_id]
+                    .tokens
+                    .get("doom")
+                    .unwrap_or(&0);
+                assert_eq!(
+                    doom, 1,
+                    "Mythos banner must display AFTER +1 doom has landed on Agenda!"
+                );
+            }
+            let d_before = session.undo_depth();
+            let next = session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: req.interaction_id,
+                    payload: InteractionAnswerPayload::PickedOption {
+                        option_id: Some("continue".into()),
+                    },
+                })
+                .unwrap();
+            assert_eq!(
+                session.undo_depth(),
+                d_before,
+                "phase_banner ({p}) must NOT push an undo checkpoint!"
+            );
+            cur_step = match next {
+                InteractionStepDto::NeedInteraction { interaction, .. } => Some(interaction),
+                InteractionStepDto::Resolved { .. } => None,
+                other => panic!("unexpected step after {p}: {other:?}"),
+            };
+        } else if p.starts_with("encounter_reveal:") {
+            saw_encounter_reveal = true;
+            let d_before = session.undo_depth();
+            let next = session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: req.interaction_id,
+                    payload: InteractionAnswerPayload::PickedOption {
+                        option_id: Some("resolve".into()),
+                    },
+                })
+                .unwrap();
+            assert_eq!(
+                session.undo_depth(),
+                d_before,
+                "encounter_reveal must NOT push an undo checkpoint!"
+            );
+            cur_step = match next {
+                InteractionStepDto::NeedInteraction { interaction, .. } => Some(interaction),
+                InteractionStepDto::Resolved { .. } => None,
+                other => panic!("unexpected step after encounter_reveal: {other:?}"),
+            };
+        } else if p == "chaos_token_reveal" {
+            let d_before = session.undo_depth();
+            let next = session
+                .submit_interaction(InteractionAnswer {
+                    interaction_id: req.interaction_id,
+                    payload: InteractionAnswerPayload::PickedOption {
+                        option_id: Some("continue".into()),
+                    },
+                })
+                .unwrap();
+            assert_eq!(session.undo_depth(), d_before);
+            cur_step = match next {
+                InteractionStepDto::NeedInteraction { interaction, .. } => Some(interaction),
+                InteractionStepDto::Resolved { .. } => None,
+                other => panic!("unexpected step after chaos_token_reveal: {other:?}"),
+            };
+        } else {
+            // Any real player decision during Mythos (e.g. commit_cards / assign_amounts)
+            let next = session.resolve_interaction_timeout(21).unwrap();
+            cur_step = match next {
+                InteractionStepDto::NeedInteraction { interaction, .. } => Some(interaction),
+                InteractionStepDto::Resolved { .. } => None,
+                other => panic!("unexpected step after {p}: {other:?}"),
+            };
+        }
+    }
+
+    assert_eq!(
+        seen_banners,
+        vec![
+            ("phase_banner:ENEMY:1".to_string(), "ENEMY".to_string()),
+            ("phase_banner:UPKEEP:1".to_string(), "UPKEEP".to_string()),
+            ("phase_banner:MYTHOS:2".to_string(), "MYTHOS".to_string()),
+            (
+                "phase_banner:INVESTIGATION:2".to_string(),
+                "INVESTIGATION".to_string()
+            ),
+        ],
+        "Round transition must emit all 4 paced phase banners in canonical order with matching phase_step"
+    );
+    assert!(saw_encounter_reveal, "Mythos phase must show encounter_reveal");
+    assert_eq!(session.view_state().round, 2);
+
+    // 4. Verify comprehensive Chronicle Log captured all major beats!
+    let log_texts: Vec<String> = session
+        .view_state()
+        .chronicle_log
+        .into_iter()
+        .map(|e| e.text)
+        .collect();
+    assert!(log_texts.iter().any(|t| t.contains("选择战役难度：普通")), "missing difficulty log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("起始调度")), "missing mulligan log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("━━ 第 1 回合 · 调查阶段 ━━")), "missing R1 inv header: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("获得 1 点资源")), "missing gain resource log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("━━ 敌军阶段 ━━")), "missing enemy header: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("━━ 补给阶段 ━━")), "missing upkeep header: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("抽取手牌")), "missing upkeep draw log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("━━ 第 2 回合 · 神话阶段 ━━")), "missing mythos header: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("放置 1 枚毁灭")), "missing mythos doom log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("抽取遭遇牌")), "missing encounter draw log: {log_texts:?}");
+    assert!(log_texts.iter().any(|t| t.contains("━━ 第 2 回合 · 调查阶段 ━━")), "missing R2 inv header: {log_texts:?}");
+
+    // 5. Undo all the way back across Round 2 -> Round 1 end-turn -> never hits any non-decision banner!
+    while session.undo_depth() > depth_after_end_turn - 1 {
+        assert!(session.undo());
+        let p = session
+            .pending_interaction()
+            .map(|r| r.prompt.clone())
+            .unwrap_or_default();
+        assert!(!p.starts_with("phase_banner:"), "Undo must never land on phase_banner: {p}");
+        assert!(!p.starts_with("encounter_reveal:"), "Undo must never land on encounter_reveal: {p}");
+        assert_ne!(p, "chaos_token_reveal", "Undo must never land on chaos_token_reveal");
+    }
+    assert_eq!(session.view_state().round, 1, "Undoing past Round 2 must cleanly restore Round 1!");
+    assert_eq!(
+        session.pending_interaction().unwrap().prompt,
+        "investigation_action_window"
+    );
+}

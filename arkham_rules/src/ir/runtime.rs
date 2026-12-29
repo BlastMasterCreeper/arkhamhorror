@@ -576,7 +576,17 @@ impl IrExecState {
                                                 "investigator_discard",
                                             );
                                         }
+                                        self.push_log(
+                                            snap,
+                                            format!(
+                                                "快速打出《{}》（花费 {eff_cost} 资源）",
+                                                card.definition_id
+                                            ),
+                                        );
                                     }
+                                } else if !inv.source_card_id.is_empty() {
+                                    let tag = card_code_tag(snap, &inv.source_card_id);
+                                    self.push_log(snap, format!("触发反应：{tag}"));
                                 }
                                 self.frames.push(IrFrame::RestoreHookContext {
                                     source_card_id: self.env.source_card_id.clone(),
@@ -631,6 +641,13 @@ impl IrExecState {
                         st.committed_ids = entity_ids.clone();
                         st.modified_skill = st.base_skill + entity_ids.len() as i32;
                     }
+                    if !entity_ids.is_empty() {
+                        let tags: Vec<String> = entity_ids
+                            .iter()
+                            .map(|cid| card_code_tag(snap, cid))
+                            .collect();
+                        self.push_log(snap, format!("检定投入手牌：{}", tags.join("、")));
+                    }
                     self.trace
                         .push(format!("st2_commit:{}", entity_ids.join(",")));
                 }
@@ -640,30 +657,28 @@ impl IrExecState {
             }
             PendingSuspension::SlotDiscard { inv_id, .. } => {
                 if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
-                    let mut codes = Vec::new();
+                    let mut tags = Vec::new();
                     for cid in entity_ids {
-                        if let Some(code) = snap
-                            .data
-                            .board
-                            .cards
-                            .get(cid)
-                            .map(|c| c.definition_id.clone())
-                        {
-                            codes.push(code);
-                        }
+                        tags.push(card_code_tag(snap, cid));
                         let _ = move_card_to_target(snap, cid, "investigator_discard");
                     }
-                    if !codes.is_empty() {
-                        snap.data.facts.chronicle.log.push(LogEntry {
-                            text: format!("槽位已满：弃置 {}", codes.join("、")),
-                            round: snap.data.framework.round,
-                        });
+                    if !tags.is_empty() {
+                        self.push_log(snap, format!("槽位已满：弃置 {}", tags.join("、")));
                     }
                     self.trace
                         .push(format!("slot_discard:{inv_id}:{}", entity_ids.join(",")));
                     self.last_created = true;
                 }
             }
+        }
+    }
+
+    fn push_log(&self, snap: &mut Snapshot, text: impl Into<String>) {
+        if !self.dry_run_mode {
+            snap.data.facts.chronicle.log.push(LogEntry {
+                text: text.into(),
+                round: snap.data.framework.round,
+            });
         }
     }
 
@@ -1090,16 +1105,15 @@ impl IrExecState {
                     None => text,
                 };
                 if cl.action.as_deref() == Some("cross_out") {
-                    snap.data
-                        .facts
-                        .chronicle
-                        .log
-                        .retain(|e| e.text != formatted);
+                    if !self.dry_run_mode {
+                        snap.data
+                            .facts
+                            .chronicle
+                            .log
+                            .retain(|e| e.text != formatted);
+                    }
                 } else if !formatted.is_empty() {
-                    snap.data.facts.chronicle.log.push(LogEntry {
-                        text: formatted.clone(),
-                        round: snap.data.framework.round,
-                    });
+                    self.push_log(snap, formatted.clone());
                     self.trace.push(format!("chronicle_log:{formatted}"));
                 }
                 snap.gen += 1;
@@ -1191,6 +1205,39 @@ impl IrExecState {
                             any_transferred = true;
                             self.trace
                                 .push(format!("transfer_marker:{kind}x{amount}:{from_str}->{to_str}"));
+                            if kind == "doom"
+                                && from_str == TOKEN_SUPPLY
+                                && !self.env.source_card_id.is_empty()
+                                && self.env.source_card_id
+                                    != snap.data.framework.lead_investigator_id
+                            {
+                                let src_tag = card_code_tag(snap, &self.env.source_card_id);
+                                let to_tag = card_code_tag(snap, to_str);
+                                let doom_now = snap.token_on_card(to_str, "doom");
+                                let thresh = snap
+                                    .data
+                                    .board
+                                    .cards
+                                    .get(to_str)
+                                    .and_then(|c| defs.get(&c.definition_id))
+                                    .map(|p| p.doom_threshold)
+                                    .unwrap_or(0);
+                                if thresh > 0 {
+                                    self.push_log(
+                                        snap,
+                                        format!(
+                                            "卡牌效果：{src_tag} 在 {to_tag} 放置 {amount} 枚毁灭（当前 {doom_now}/{thresh}）"
+                                        ),
+                                    );
+                                } else {
+                                    self.push_log(
+                                        snap,
+                                        format!(
+                                            "卡牌效果：{src_tag} 在 {to_tag} 放置 {amount} 枚毁灭（当前 {doom_now}）"
+                                        ),
+                                    );
+                                }
+                            }
                         }
                     }
                 }
@@ -2027,11 +2074,92 @@ impl IrExecState {
                             .unwrap_or(0);
                         format!("起始调度：重抽 {n} 张手牌并洗牌")
                     };
-                    snap.data.facts.chronicle.log.push(LogEntry {
-                        text: msg,
-                        round: snap.data.framework.round,
-                    });
+                    self.push_log(snap, msg);
+                    let r = snap.data.framework.round;
+                    self.push_log(snap, format!("━━ 第 {r} 回合 · 调查阶段 ━━"));
                     snap.run.framework.step = "INVESTIGATION".into();
+                } else if flow_id == "seq.mythos" && step.as_deref() == Some("place_doom") {
+                    let ag_id = snap.data.framework.current_agenda_id.clone();
+                    if !ag_id.is_empty() {
+                        let doom = snap.token_on_card(&ag_id, "doom");
+                        let thresh = snap
+                            .data
+                            .board
+                            .cards
+                            .get(&ag_id)
+                            .and_then(|c| defs.get(&c.definition_id))
+                            .map(|p| p.doom_threshold)
+                            .unwrap_or(0);
+                        let ag_tag = card_code_tag(snap, &ag_id);
+                        if thresh > 0 {
+                            self.push_log(
+                                snap,
+                                format!("神话阶段：在 {ag_tag} 放置 1 枚毁灭（当前 {doom}/{thresh}）"),
+                            );
+                        } else {
+                            self.push_log(
+                                snap,
+                                format!("神话阶段：在 {ag_tag} 放置 1 枚毁灭（当前 {doom}）"),
+                            );
+                        }
+                    }
+                } else if flow_id == "seq.engage" {
+                    let enemy = self
+                        .env
+                        .step_env
+                        .get("enemy")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    let inv = self
+                        .env
+                        .step_env
+                        .get("investigator")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    if !enemy.is_empty() && !inv.is_empty() {
+                        let e_tag = card_code_tag(snap, enemy);
+                        let i_tag = card_code_tag(snap, inv);
+                        self.push_log(snap, format!("交战：{e_tag} 与 {i_tag} 交战"));
+                    }
+                } else if flow_id == "seq.encounter.spawn" {
+                    let subj = self
+                        .env
+                        .step_env
+                        .get("subject")
+                        .or_else(|| self.env.step_env.get("card"))
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    if !subj.is_empty() {
+                        let e_tag = card_code_tag(snap, subj);
+                        if let Some(loc_id) = resolve_location_of(snap, subj) {
+                            let l_tag = card_code_tag(snap, &loc_id);
+                            self.push_log(snap, format!("敌人现身：{e_tag} 出现在 {l_tag}"));
+                        } else {
+                            self.push_log(snap, format!("敌人现身：{e_tag}"));
+                        }
+                    }
+                } else if flow_id == "seq.enter_hand" {
+                    let causing = self
+                        .env
+                        .step_env
+                        .get("causing_flow")
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    let subj = self
+                        .env
+                        .step_env
+                        .get("subject")
+                        .or_else(|| self.env.step_env.get("card"))
+                        .and_then(IrVal::as_str)
+                        .unwrap_or("");
+                    if !subj.is_empty()
+                        && causing != "seq.mulligan"
+                        && snap.run.framework.step != "SETUP_MULLIGAN"
+                        && card_zone_of(snap, subj) == Some("hand")
+                    {
+                        let c_tag = card_code_tag(snap, subj);
+                        self.push_log(snap, format!("抽取手牌：{c_tag}"));
+                    }
                 }
                 self.frames.push(IrFrame::RestoreEnv(env_backup));
                 self.frames.push(IrFrame::ResponseLoop {
@@ -2180,6 +2308,8 @@ impl IrExecState {
                 for inv in invs {
                     if transfer_marker_world(snap, "resource", amount, TOKEN_SUPPLY, &inv) {
                         self.last_created = true;
+                        let inv_tag = card_code_tag(snap, &inv);
+                        self.push_log(snap, format!("{inv_tag} 获得 {amount} 点资源"));
                     }
                 }
             }
@@ -2210,6 +2340,8 @@ impl IrExecState {
                     if take > 0 && transfer_marker_world(snap, "clue", take, &loc, &inv) {
                         self.last_created = true;
                         self.trace.push(format!("discover_clue:{inv}+{take}@{loc}"));
+                        let loc_tag = card_code_tag(snap, &loc);
+                        self.push_log(snap, format!("发现 {take} 条线索（{loc_tag}）"));
                     }
                 }
             }
@@ -2252,6 +2384,8 @@ impl IrExecState {
                             self.trace.push(format!("move:{subj}->{dest}"));
                             let ctype = snap.data.board.cards.get(subj).map(|c| c.card_type);
                             if ctype == Some(CardType::Investigator) {
+                                let dest_tag = card_code_tag(snap, &dest);
+                                self.push_log(snap, format!("移动至 {dest_tag}"));
                                 // Enemies in `threat_area_{subj}` follow their host automatically via
                                 // `resolve_location_of`; only relocate engaged enemies sitting on a location.
                                 let engaged_on_loc: Vec<String> = snap
@@ -2308,6 +2442,9 @@ impl IrExecState {
                                     inv_auto_engages.push((eid, subj.clone()));
                                 }
                             } else if ctype == Some(CardType::Enemy) {
+                                let enemy_tag = card_code_tag(snap, subj);
+                                let dest_tag = card_code_tag(snap, &dest);
+                                self.push_log(snap, format!("敌人移动：{enemy_tag} → {dest_tag}"));
                                 enemy_move_events.push((subj.clone(), origin_rid, dest_rid));
                             }
                         }
@@ -2322,13 +2459,19 @@ impl IrExecState {
                                 .is_some_and(|c| c.card_type == CardType::Investigator)
                         });
                         if any_inv_moved {
+                            let mut revealed_loc = false;
                             if let Some(loc_card) = snap.data.board.cards.get_mut(&dest) {
                                 if loc_card.card_type == CardType::Location
                                     && loc_card.face == Face::B
                                 {
                                     loc_card.face = Face::A;
+                                    revealed_loc = true;
                                     self.trace.push(format!("reveal_location:{dest}"));
                                 }
+                            }
+                            if revealed_loc {
+                                let dest_tag = card_code_tag(snap, &dest);
+                                self.push_log(snap, format!("揭示地点：{dest_tag}"));
                             }
                         }
                         self.last_created = true;
@@ -2512,6 +2655,9 @@ impl IrExecState {
                     let take = amount.min(cur).max(0);
                     if take > 0 && transfer_marker_world(snap, kind_str, take, &t, TOKEN_SUPPLY) {
                         self.last_created = true;
+                        let kind_zh = if kind_str == "horror" { "恐惧" } else { "伤害" };
+                        let t_tag = card_code_tag(snap, &t);
+                        self.push_log(snap, format!("治疗 {t_tag} {take} 点{kind_zh}"));
                     }
                 }
             }
@@ -2552,6 +2698,16 @@ impl IrExecState {
                 if move_card_to_target(snap, &subj, dest) {
                     self.last_created = true;
                     self.trace.push(format!("defeat:{subj}->{dest}"));
+                    let s_tag = card_code_tag(snap, &subj);
+                    if ctype == Some(CardType::Enemy) {
+                        if dest == "victory_display" {
+                            self.push_log(snap, format!("击败敌人：{s_tag}（移入胜利展示区）"));
+                        } else {
+                            self.push_log(snap, format!("击败敌人：{s_tag}"));
+                        }
+                    } else {
+                        self.push_log(snap, format!("卡牌被击败：{s_tag}"));
+                    }
                 }
             }
             "seq.effect.discard_card" => {
@@ -2606,6 +2762,8 @@ impl IrExecState {
                 for cid in cards {
                     if move_card_to_target(snap, &cid, &dest) {
                         self.last_created = true;
+                        let c_tag = card_code_tag(snap, &cid);
+                        self.push_log(snap, format!("弃置卡牌：{c_tag}"));
                     }
                 }
             }
@@ -2672,17 +2830,20 @@ impl IrExecState {
                     .or_else(|| self.env.step_env.get("subject"))
                     .map(IrVal::as_id_list)
                     .unwrap_or_default();
+                let mut readied = 0usize;
                 for cid in cards {
                     if let Some(c) = snap.data.board.cards.get_mut(&cid) {
                         if c.exhausted {
                             c.exhausted = false;
                             self.last_created = true;
+                            readied += 1;
                             self.trace.push(format!("ready:{cid}"));
                         }
                     }
                 }
-                if self.last_created {
+                if readied > 0 {
                     snap.gen += 1;
+                    self.push_log(snap, format!("重置 {readied} 张横置卡牌"));
                 }
             }
             "seq.effect.exhaust" => {
@@ -2734,6 +2895,8 @@ impl IrExecState {
                     snap.gen += 1;
                     self.last_created = true;
                     self.trace.push(format!("evade:{enemy}"));
+                    let e_tag = card_code_tag(snap, &enemy);
+                    self.push_log(snap, format!("成功躲避 {e_tag}（横置并解除交战）"));
                 }
             }
             "seq.effect.attach" => {
@@ -2975,16 +3138,35 @@ impl IrExecState {
             }
             // Campaign / Setup / Advance / Resolution / generic flows dispatch `resolve`-slot IR hooks!
             _ => {
-                // Chronological framework phase / round / limit bookkeeping
+                // Chronological framework phase / round / limit bookkeeping + interactive phase banners
+                let mut pending_phase_banner: Option<(&'static str, String)> = None;
                 match (flow_id, step) {
                     ("seq.mulligan", None) => {
                         snap.run.framework.step = "SETUP_MULLIGAN".into();
                     }
                     ("seq.enemy", Some("phase_begins")) => {
                         snap.run.framework.step = "ENEMY".into();
+                        self.push_log(snap, "━━ 敌军阶段 ━━");
+                        if self.interactive_reveal_prompts
+                            && !self.dry_run_mode
+                            && mode == AutoChoiceMode::Ask
+                        {
+                            pending_phase_banner =
+                                Some(("ENEMY", snap.data.framework.lead_investigator_id.clone()));
+                        }
                     }
                     ("seq.upkeep", Some("phase_begins")) => {
                         snap.run.framework.step = "UPKEEP".into();
+                        self.push_log(snap, "━━ 补给阶段 ━━");
+                    }
+                    ("seq.upkeep", Some("phase_ends")) => {
+                        if self.interactive_reveal_prompts
+                            && !self.dry_run_mode
+                            && mode == AutoChoiceMode::Ask
+                        {
+                            pending_phase_banner =
+                                Some(("UPKEEP", snap.data.framework.lead_investigator_id.clone()));
+                        }
                     }
                     ("seq.round", Some("round_ends")) => {
                         snap.data
@@ -2996,9 +3178,31 @@ impl IrExecState {
                         snap.data.framework.round += 1;
                         snap.run.framework.step = "MYTHOS".into();
                         snap.gen += 1;
+                        let r = snap.data.framework.round;
+                        self.push_log(snap, format!("━━ 第 {r} 回合 · 神话阶段 ━━"));
+                    }
+                    ("seq.mythos.check_doom_threshold", None) => {
+                        if self.interactive_reveal_prompts
+                            && !self.dry_run_mode
+                            && mode == AutoChoiceMode::Ask
+                        {
+                            pending_phase_banner =
+                                Some(("MYTHOS", snap.data.framework.lead_investigator_id.clone()));
+                        }
                     }
                     ("seq.investigation", Some("phase_begins")) => {
                         snap.run.framework.step = "INVESTIGATION".into();
+                        let r = snap.data.framework.round;
+                        self.push_log(snap, format!("━━ 第 {r} 回合 · 调查阶段 ━━"));
+                        if self.interactive_reveal_prompts
+                            && !self.dry_run_mode
+                            && mode == AutoChoiceMode::Ask
+                        {
+                            pending_phase_banner = Some((
+                                "INVESTIGATION",
+                                snap.data.framework.lead_investigator_id.clone(),
+                            ));
+                        }
                     }
                     ("seq.draw", None) => {
                         // Ensure enclosing `then` chains (e.g. `framework:upkeep_4_4`) still run
@@ -3029,10 +3233,8 @@ impl IrExecState {
                                 "alert" => "警戒攻击",
                                 _ => "敌军攻击",
                             };
-                            snap.data.facts.chronicle.log.push(LogEntry {
-                                text: format!("{tag}：{}（{dmg} 伤 / {hor} 恐）", card.definition_id),
-                                round: snap.data.framework.round,
-                            });
+                            let def_id = card.definition_id.clone();
+                            self.push_log(snap, format!("{tag}：《{def_id}》（{dmg} 伤 / {hor} 恐）"));
                         }
                         // Ensure `framework:enemy_3_3`'s `Then` always exhausts the enemy after attacking,
                         // preventing `RepeatUntil` loops when damage & horror are both 0 or canceled!
@@ -3075,6 +3277,13 @@ impl IrExecState {
                         }
                     }
                     // Promote Act / Agenda deck pointer cleanly
+                    let adv_ctype = snap.data.board.cards.get(&subj).map(|c| c.card_type);
+                    let adv_tag = card_code_tag(snap, &subj);
+                    if adv_ctype == Some(CardType::Act) {
+                        self.push_log(snap, format!("推进场景：{adv_tag}"));
+                    } else if adv_ctype == Some(CardType::Agenda) && subj != "c_agenda3" {
+                        self.push_log(snap, format!("推进密谋：{adv_tag}"));
+                    }
                     if subj == "c_act1" && snap.data.framework.current_act_id == "c_act1" {
                         if snap.data.board.cards.contains_key("c_act2") {
                             snap.data.framework.current_act_id = "c_act2".into();
@@ -3135,10 +3344,8 @@ impl IrExecState {
                                     .into_iter()
                                     .any(|a| a.ability_kind == "revelation");
                             if is_enc_or_rev {
-                                snap.data.facts.chronicle.log.push(LogEntry {
-                                    text: format!("抽取遭遇牌：{}", c.definition_id),
-                                    round: snap.data.framework.round,
-                                });
+                                let def_id = c.definition_id.clone();
+                                self.push_log(snap, format!("抽取遭遇牌：《{def_id}》"));
                                 if self.interactive_reveal_prompts
                                     && !self.dry_run_mode
                                     && mode == AutoChoiceMode::Ask
@@ -3201,6 +3408,27 @@ impl IrExecState {
                             }],
                             optional: false,
                             default_option_id: "resolve".into(),
+                        },
+                    };
+                    self.pending = Some(PendingSuspension::ConfirmAck { request: req });
+                } else if let Some((phase_key, inv_id)) = pending_phase_banner {
+                    let pi_id = self.alloc_pi_id("phase_banner");
+                    let r = snap.data.framework.round;
+                    let req = InteractionRequest {
+                        interaction_id: pi_id,
+                        decider_id: inv_id,
+                        prompt: format!("phase_banner:{phase_key}:{r}"),
+                        bind_key: String::new(),
+                        deadline_ms: None,
+                        always_prompt: true,
+                        payload: InteractionPayload::PickOption {
+                            options: vec![OptionChoiceDto {
+                                option_id: "continue".into(),
+                                label: "继续".into(),
+                                enabled: true,
+                            }],
+                            optional: false,
+                            default_option_id: "continue".into(),
                         },
                     };
                     self.pending = Some(PendingSuspension::ConfirmAck { request: req });
@@ -3574,10 +3802,7 @@ impl IrExecState {
                     .chronicle
                     .remembered
                     .insert("last_skill_test".into(), summary.clone());
-                snap.data.facts.chronicle.log.push(LogEntry {
-                    text: summary,
-                    round: snap.data.framework.round,
-                });
+                self.push_log(snap, summary);
                 self.trace
                     .push(format!("st_result:success={success},mod={modified},diff={difficulty}"));
 
@@ -3766,6 +3991,9 @@ impl IrExecState {
             if transfer_marker_world(snap, tok, *amount, TOKEN_SUPPLY, target_id) {
                 self.last_created = true;
                 self.trace.push(format!("deal:{tok}x{amount}->{target_id}"));
+                let kind_zh = if tok == "horror" { "恐惧" } else { "伤害" };
+                let t_tag = card_code_tag(snap, target_id);
+                self.push_log(snap, format!("对 {t_tag} 造成 {amount} 点{kind_zh}"));
                 // Check defeat threshold for enemies/assets
                 if let Some(card) = snap.data.board.cards.get(target_id) {
                     if let Some(profile) = defs.get(&card.definition_id) {
@@ -5435,6 +5663,15 @@ fn clear_all_doom_tokens(snap: &mut Snapshot) {
         }
     }
     snap.gen += 1;
+}
+
+fn card_code_tag(snap: &Snapshot, card_id: &str) -> String {
+    if let Some(c) = snap.data.board.cards.get(card_id) {
+        if !c.definition_id.is_empty() {
+            return format!("《{}》", c.definition_id);
+        }
+    }
+    card_id.to_string()
 }
 
 /// Add a `RelationBody::Engagement` cleanly (helper for integration tests / combat).

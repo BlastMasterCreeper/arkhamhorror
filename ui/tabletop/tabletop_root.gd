@@ -17,8 +17,11 @@ var _refresh_seq: int = 0
 var _rendered_card_widgets: Dictionary = {} # card_id -> CardWidget
 
 # Top HUD Bar
+var _round_pill_box: PanelContainer
 var _round_pill_lbl: Label
 var _phase_pills: Dictionary = {}
+var _last_active_phase: String = ""
+var _last_round_num: int = 0
 var _chaos_btn: Button
 var _rng_mode_btn: Button
 var _undo_btn: Button
@@ -134,6 +137,8 @@ func _restart_gathering() -> void:
 	if _client == null or not _client.is_ready():
 		return
 	_last_seen_test_str = ""
+	_last_active_phase = ""
+	_last_round_num = 0
 	if _motion_layer != null:
 		_motion_layer.reset_history()
 	if _context_menu != null:
@@ -224,6 +229,7 @@ func _build_tabletop_ui() -> void:
 	top_h.add_child(emblem)
 
 	var round_box: PanelContainer = _make_styled_panel(Color(0.11, 0.14, 0.19), Color(0.46, 0.38, 0.24), 1, 9, 8, 8, 2, 2)
+	_round_pill_box = round_box
 	top_h.add_child(round_box)
 	_round_pill_lbl = Label.new()
 	_round_pill_lbl.text = "第 1 回合"
@@ -873,7 +879,7 @@ func _trigger_deferred_animations(seq: int) -> void:
 	await get_tree().process_frame
 	if seq != _refresh_seq or not is_inside_tree() or _motion_layer == null:
 		return
-	var modal_up: bool = _interaction_panel != null and _interaction_panel.visible
+	var modal_up: bool = _interaction_panel != null and _interaction_panel.is_blocking_modal_visible()
 	_motion_layer.animate_after_refresh(
 		_view_state,
 		_rendered_card_widgets,
@@ -933,9 +939,14 @@ func _collect_zone_anchors() -> Dictionary:
 func _render_top_hud() -> void:
 	var round_num: int = int(_view_state.get("round", 1))
 	_round_pill_lbl.text = "第 %d 回合" % round_num
+	if round_num != _last_round_num:
+		if _last_round_num > 0 and _round_pill_box != null:
+			_pulse_hud_pill(_round_pill_box, 1.20)
+		_last_round_num = round_num
 
 	var phase_step: String = str(_view_state.get("phase_step", "INVESTIGATION"))
 	var active_phase: String = "INVESTIGATION" if (phase_step == "" or phase_step.begins_with("SETUP")) else phase_step
+	var phase_changed: bool = (active_phase != _last_active_phase)
 	for pk: Variant in _phase_pills.keys():
 		var k: String = str(pk)
 		var entry: Dictionary = _phase_pills[k] as Dictionary
@@ -944,9 +955,13 @@ func _render_top_hud() -> void:
 		var is_on: bool = k == active_phase
 		var st: StyleBoxFlat = p.get_theme_stylebox("panel") as StyleBoxFlat
 		if st != null:
-			st.bg_color = Color(0.28, 0.22, 0.11) if is_on else Color(0.08, 0.10, 0.13)
-			st.border_color = Color(0.94, 0.78, 0.36) if is_on else Color(0.20, 0.24, 0.30)
-		l.modulate = Color(0.98, 0.90, 0.56) if is_on else Color(0.56, 0.60, 0.68)
+			st.bg_color = Color(0.32, 0.24, 0.11) if is_on else Color(0.08, 0.10, 0.13)
+			st.border_color = Color(0.98, 0.82, 0.36) if is_on else Color(0.20, 0.24, 0.30)
+			st.set_border_width_all(2 if is_on else 1)
+		l.modulate = Color(1.0, 0.93, 0.60) if is_on else Color(0.56, 0.60, 0.68)
+		if is_on and phase_changed and _last_active_phase != "":
+			_pulse_hud_pill(p, 1.26)
+	_last_active_phase = active_phase
 
 	var chaos: Dictionary = _view_state.get("chaos_bag", {}) as Dictionary
 	var bag_count: int = int(chaos.get("pool_count", 0))
@@ -1521,14 +1536,25 @@ func _render_chronicle_and_audit() -> void:
 		for entry_var: Variant in clog:
 			if entry_var is Dictionary:
 				var e: Dictionary = entry_var as Dictionary
-				log_lines.append("• [R%d] %s" % [int(e.get("round", 0)), ArkhamIcons.format_bbcode(str(e.get("text", "")), 13)])
+				var raw_txt: String = str(e.get("text", ""))
+				var localized: String = _localize_log_text(raw_txt)
+				var formatted: String = ArkhamIcons.format_bbcode(localized, 13)
+				var r_num: int = int(e.get("round", 0))
+				if localized.begins_with("━━"):
+					log_lines.append("\n[color=#f2cf6c][b]%s[/b][/color]" % formatted)
+				else:
+					var col_hex: String = _log_entry_color_hex(localized)
+					log_lines.append("[color=#7a8494][R%d][/color] [color=%s]%s[/color]" % [r_num, col_hex, formatted])
 	var rem: Dictionary = _view_state.get("remembered", {}) as Dictionary
 	if not rem.is_empty():
 		log_lines.append("\n[b]— 战役记忆 —[/b]")
 		for k: Variant in rem.keys():
-			if str(k) == "last_chaos_reveal":
+			var ks: String = str(k)
+			if ks == "last_chaos_reveal":
 				continue
-			log_lines.append("• %s = [color=#f0d070]%s[/color]" % [str(k), ArkhamIcons.format_bbcode(str(rem[k]), 13)])
+			var k_zh: String = _localize_memory_key(ks)
+			var v_zh: String = _localize_memory_value(ks, str(rem[k]))
+			log_lines.append("• %s：[color=#f0d070]%s[/color]" % [k_zh, ArkhamIcons.format_bbcode(v_zh, 13)])
 	_chronicle_text.text = "\n".join(log_lines)
 
 	var audit_lines: PackedStringArray = PackedStringArray()
@@ -1829,7 +1855,9 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String, forfeit
 		var vs_p: Dictionary = _client.fetch_view_state()
 		var p_var: Variant = vs_p.get("pending_interaction", null)
 		var p_name: String = str((p_var as Dictionary).get("prompt", "")) if p_var is Dictionary else ""
-		if p_name.begins_with("encounter_reveal:"):
+		if p_name.begins_with("phase_banner:"):
+			_set_status(_phase_banner_status_text(p_name), Color(0.96, 0.84, 0.46))
+		elif p_name.begins_with("encounter_reveal:"):
 			_set_status("遭遇牌揭示 · 正在展示牌面并自动结算…", Color(0.96, 0.68, 0.58))
 		elif p_name == "chaos_token_reveal":
 			_set_status("混乱标记揭示 · 正在展示检定结果并自动继续…", Color(0.70, 0.90, 0.98))
@@ -1882,7 +1910,13 @@ func _advance_to_next_round(forfeited_acts: int = 0, auto_advanced: bool = false
 	elif auto_advanced:
 		lead_msg = "行动耗尽，已自动推进"
 	if _client.has_pending_interaction():
-		_set_status("%s · 进入敌军 / 神话阶段，请处理交互" % lead_msg, Color(0.96, 0.72, 0.42))
+		var vs_adv: Dictionary = _client.fetch_view_state()
+		var p_var: Variant = vs_adv.get("pending_interaction", null)
+		var p_name: String = str((p_var as Dictionary).get("prompt", "")) if p_var is Dictionary else ""
+		if p_name.begins_with("phase_banner:"):
+			_set_status("%s · %s" % [lead_msg, _phase_banner_status_text(p_name)], Color(0.96, 0.84, 0.46))
+		else:
+			_set_status("%s · 进入敌军 / 神话阶段，请处理交互" % lead_msg, Color(0.96, 0.72, 0.42))
 		_refresh_view()
 		return
 	var vs_after: Dictionary = _client.fetch_view_state()
@@ -1923,15 +1957,34 @@ func _on_toggle_rng_mode_pressed() -> void:
 func _on_undo_pressed() -> void:
 	if _client == null or not _client.is_ready():
 		return
+	# Immediately cancel any active auto-dwell showcase or phase banner so stale tweens never submit!
+	if _interaction_panel != null:
+		_interaction_panel.clear_request()
+	if _context_menu != null:
+		_context_menu.close_all()
+	if _preview_popup != null:
+		_preview_popup.hide_preview()
 	if not _client.undo():
 		_set_status("没有可撤回的操作", Color(0.70, 0.74, 0.80))
 		return
 	_last_seen_test_str = ""
 	if _resolution_overlay != null:
 		_resolution_overlay.visible = false
+	# Ensure player is never stranded without an action window if undo lands on an idle Investigation state
+	var vs_after_undo: Dictionary = _client.fetch_view_state()
+	var pend_after: Variant = vs_after_undo.get("pending_interaction", null)
+	var rem_after: Dictionary = vs_after_undo.get("remembered", {}) as Dictionary
+	var step_after: String = str(vs_after_undo.get("phase_step", ""))
+	if (pend_after == null or (pend_after is Dictionary and (pend_after as Dictionary).is_empty())) and not rem_after.has("scenario_resolution"):
+		if step_after == "" or step_after == "INVESTIGATION":
+			var invs_u: Array = vs_after_undo.get("investigators", []) as Array
+			if not invs_u.is_empty() and invs_u[0] is Dictionary:
+				var inv0: Dictionary = invs_u[0] as Dictionary
+				if str(inv0.get("location_id", "")) != "" and not bool(inv0.get("eliminated", false)) and not bool(inv0.get("resigned", false)):
+					var _pw_reopen: Dictionary = _client.open_action_window("inv_roland", _next_seed())
 	var mode_tag: String = "完全随机" if _client.rng_mode() == "full_random" else "存档固定"
-	_set_status("↩ 已撤回上一步操作（随机模式：%s）" % mode_tag, Color(0.72, 0.84, 0.98))
-	_refresh_view()
+	_set_status("↩ 已撤回上一步玩家操作（随机模式：%s）" % mode_tag, Color(0.72, 0.84, 0.98))
+	_refresh_view(false)
 
 
 func _on_auto_mode_changed(index: int) -> void:
@@ -1982,6 +2035,117 @@ func _run_flow(flow_id: String, env: Dictionary, src: String, ctrl: String) -> v
 		_refresh_view()
 		return
 	_auto_continue_turn_loop(false, "%s→%s" % [flow_id, str(res.get("status", "ok"))])
+
+
+func _pulse_hud_pill(pill: Control, peak_scale: float = 1.24) -> void:
+	if pill == null or not is_instance_valid(pill):
+		return
+	pill.pivot_offset = pill.size * 0.5
+	var tw: Tween = pill.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pill.scale = Vector2(peak_scale, peak_scale)
+	tw.tween_property(pill, "scale", Vector2.ONE, 0.44)
+
+
+func _phase_banner_status_text(prompt: String) -> String:
+	var parts: PackedStringArray = prompt.split(":")
+	var pk: String = parts[1] if parts.size() >= 2 else ""
+	var rn: String = parts[2] if parts.size() >= 3 else ""
+	match pk:
+		"ENEMY":
+			return "Ⅲ 敌军阶段（第 %s 回合）· 正在推进敌军行动…" % rn
+		"UPKEEP":
+			return "Ⅳ 补给阶段（第 %s 回合）· 重置卡牌、抽牌并获得资源…" % rn
+		"MYTHOS":
+			return "Ⅰ 神话阶段（第 %s 回合）· 已放置毁灭标记，即将抽取遭遇牌…" % rn
+		"INVESTIGATION":
+			return "Ⅱ 调查阶段（第 %s 回合）· 行动点已恢复至 3/3" % rn
+		_:
+			return "正在切换阶段…"
+
+
+func _localize_log_text(raw: String) -> String:
+	var s: String = raw
+	# 1. Translate internal framework chronicle keys
+	if s == "campaign_setup":
+		return "开启战役《狂热者之夜》"
+	if s == "the_gathering":
+		return "载入第一幕剧本《聚集于此》"
+	if s == "scenario_setup":
+		return "布置剧本《聚集于此》：放置书房与初始线索"
+	if s == "chaos_bag_setup":
+		return "组装混乱袋完成"
+	if s == "scenario_intro":
+		return "阅读剧本开场导语"
+
+	# 2. Translate embedded 5-digit card codes (e.g. 《01516》 or bare 01160) into Simplified Chinese titles!
+	var re: RegEx = RegEx.new()
+	if re.compile("\\b01\\d{3}\\b") == OK:
+		var matches: Array[RegExMatch] = re.search_all(s)
+		# Replace from back to front so string indices remain valid
+		for idx: int in range(matches.size() - 1, -1, -1):
+			var m: RegExMatch = matches[idx]
+			var code: String = m.get_string()
+			var zh_name: String = TabletopCatalog.card_title(code, code)
+			s = s.substr(0, m.get_start()) + zh_name + s.substr(m.get_end())
+
+	# 3. Translate known entity IDs & English skill-test labels
+	s = s.replace("inv_roland", "罗兰·班克斯")
+	s = s.replace("loc_study", "书房")
+	s = s.replace("loc_hallway", "门厅")
+	s = s.replace("loc_attic", "阁楼")
+	s = s.replace("loc_cellar", "地窖")
+	s = s.replace("loc_parlor", "客厅")
+	s = s.replace("investigation · intellect", "调查 · 智力")
+	s = s.replace("attack · combat", "攻击 · 战斗")
+	s = s.replace("fight · combat", "战斗 · 战斗")
+	s = s.replace("evasion_attempt · agility", "躲避 · 敏捷")
+	s = s.replace("evade · agility", "躲避 · 敏捷")
+	s = s.replace("parley · intellect", "谈判 · 智力")
+	s = s.replace("treachery · willpower", "诡计 · 意志")
+	s = s.replace("treachery · intellect", "诡计 · 智力")
+	s = s.replace("treachery · combat", "诡计 · 战斗")
+	s = s.replace("treachery · agility", "诡计 · 敏捷")
+	s = s.replace("skill_test · willpower", "技能检定 · 意志")
+	s = s.replace("skill_test · intellect", "技能检定 · 智力")
+	s = s.replace("skill_test · combat", "技能检定 · 战斗")
+	s = s.replace("skill_test · agility", "技能检定 · 敏捷")
+	return s
+
+
+func _localize_memory_key(key: String) -> String:
+	match key:
+		"campaign_difficulty":
+			return "战役难度"
+		"campaign_id":
+			return "当前战役"
+		"scenario_id":
+			return "当前剧本"
+		"last_skill_test":
+			return "上次检定"
+		"scenario_resolution":
+			return "剧本结局"
+		_:
+			return key
+
+
+func _localize_memory_value(key: String, val: String) -> String:
+	if key == "campaign_difficulty":
+		return TabletopCatalog.option_label(val, val)
+	if val == "night_of_the_zealot":
+		return "狂热者之夜"
+	if val == "the_gathering":
+		return "第一幕 · 聚集于此"
+	return _localize_log_text(val)
+
+
+func _log_entry_color_hex(txt: String) -> String:
+	if txt.contains("攻击") or txt.contains("造成") or txt.contains("毁灭") or txt.contains("遭遇") or txt.contains("失败") or txt.contains("被击败"):
+		return "#f2948c"
+	if txt.contains("线索") or txt.contains("成功") or txt.contains("推进") or txt.contains("击败敌人") or txt.contains("治疗"):
+		return "#84e8aa"
+	if txt.contains("打出") or txt.contains("发动") or txt.contains("反应") or txt.contains("投入") or txt.contains("资源") or txt.contains("抽取手牌"):
+		return "#9cd2f4"
+	return "#dcd8cc"
 
 
 func _compact_test_plain(raw: String, ok: bool) -> String:

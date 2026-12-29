@@ -33,7 +33,7 @@ var _current_view: Dictionary = {}
 var _deadline_total_sec: float = 0.0
 var _deadline_left_sec: float = 0.0
 
-# Automatic non-click dwell showcase state (Encounter Reveal & Chaos Token Reveal)
+# Automatic non-click dwell showcase state (Encounter Reveal, Chaos Token Reveal & Phase Banners)
 var _auto_dwell_total: float = 0.0
 var _auto_dwell_left: float = 0.0
 var _auto_dwell_option_id: String = ""
@@ -42,8 +42,12 @@ var _auto_dwell_finishing: bool = false
 var _auto_dwell_bar: ProgressBar = null
 var _auto_dwell_hint: Label = null
 var _auto_dwell_hover_paused: bool = false
+var _auto_dwell_hover_enabled: bool = true
 var _auto_dwell_open_mouse: Vector2 = Vector2.ZERO
 var _auto_dwell_mouse_moved: bool = false
+var _auto_dwell_tween: Tween = null
+var _auto_dwell_seq: int = 0
+var _default_panel_style: StyleBoxFlat = null
 
 # pick_entities state
 var _selected_entities: Array[String] = []
@@ -81,10 +85,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if _auto_dwell_total > 0.0 and not _current_request.is_empty() and not _auto_dwell_finishing:
-		var mpos: Vector2 = get_viewport().get_mouse_position()
-		if not _auto_dwell_mouse_moved and mpos.distance_to(_auto_dwell_open_mouse) > 14.0:
-			_auto_dwell_mouse_moved = true
-		var hovered: bool = _auto_dwell_mouse_moved and _modal_panel != null and _modal_panel.get_global_rect().has_point(mpos)
+		var hovered: bool = false
+		if _auto_dwell_hover_enabled:
+			var mpos: Vector2 = get_viewport().get_mouse_position()
+			if not _auto_dwell_mouse_moved and mpos.distance_to(_auto_dwell_open_mouse) > 14.0:
+				_auto_dwell_mouse_moved = true
+			hovered = _auto_dwell_mouse_moved and _modal_panel != null and _modal_panel.get_global_rect().has_point(mpos)
 		if hovered != _auto_dwell_hover_paused:
 			_auto_dwell_hover_paused = hovered
 			if _auto_dwell_hint != null:
@@ -107,18 +113,43 @@ func _process(delta: float) -> void:
 		timeout_requested.emit()
 
 
+func _kill_auto_dwell() -> void:
+	_auto_dwell_seq += 1
+	if _auto_dwell_tween != null and _auto_dwell_tween.is_valid():
+		_auto_dwell_tween.kill()
+	_auto_dwell_tween = null
+	_auto_dwell_total = 0.0
+	_auto_dwell_left = 0.0
+	_auto_dwell_option_id = ""
+	_auto_dwell_card_id = ""
+	_auto_dwell_finishing = false
+	_auto_dwell_hover_paused = false
+	_auto_dwell_hover_enabled = true
+	_auto_dwell_mouse_moved = false
+	_auto_dwell_bar = null
+	_auto_dwell_hint = null
+	if _modal_panel != null:
+		_modal_panel.modulate.a = 1.0
+
+
 func _finish_auto_dwell() -> void:
 	if _auto_dwell_finishing or _auto_dwell_option_id == "":
 		return
 	_auto_dwell_finishing = true
+	var seq: int = _auto_dwell_seq
 	var opt_id: String = _auto_dwell_option_id
 	var cid: String = _auto_dwell_card_id
 	var iid: String = str(_current_request.get("interaction_id", ""))
 	if cid != "":
 		auto_dwell_showcased.emit(cid)
-	var tw: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.tween_property(_modal_panel, "modulate:a", 0.0, 0.22)
-	tw.tween_callback(func() -> void:
+	if _auto_dwell_tween != null and _auto_dwell_tween.is_valid():
+		_auto_dwell_tween.kill()
+	_auto_dwell_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_auto_dwell_tween.tween_property(_modal_panel, "modulate:a", 0.0, 0.22)
+	_auto_dwell_tween.tween_callback(func() -> void:
+		if seq != _auto_dwell_seq:
+			return
+		_auto_dwell_tween = null
 		if is_instance_valid(_modal_panel):
 			_modal_panel.modulate.a = 1.0
 		_auto_dwell_total = 0.0
@@ -129,6 +160,12 @@ func _finish_auto_dwell() -> void:
 		if iid != "" and str(_current_request.get("interaction_id", "")) == iid:
 			answer_submitted.emit(iid, {"kind": "picked_option", "option_id": opt_id})
 	)
+
+
+func is_blocking_modal_visible() -> bool:
+	if not visible or _current_request.is_empty():
+		return false
+	return not str(_current_request.get("prompt", "")).begins_with("phase_banner:")
 
 
 func bind_art_cache(cache: CardArtCache) -> void:
@@ -164,18 +201,10 @@ func clear_request() -> void:
 	_current_request = {}
 	_deadline_total_sec = 0.0
 	_deadline_left_sec = 0.0
-	_auto_dwell_total = 0.0
-	_auto_dwell_left = 0.0
-	_auto_dwell_option_id = ""
-	_auto_dwell_card_id = ""
-	_auto_dwell_finishing = false
-	_auto_dwell_hover_paused = false
-	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
-	_auto_dwell_mouse_moved = false
-	_auto_dwell_bar = null
-	_auto_dwell_hint = null
-	if _modal_panel != null:
-		_modal_panel.modulate.a = 1.0
+	_kill_auto_dwell()
+	if _modal_panel != null and _default_panel_style != null:
+		_modal_panel.add_theme_stylebox_override("panel", _default_panel_style)
+		_modal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_backdrop.visible = false
 	_clear_children(_modal_vbox)
@@ -192,18 +221,10 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 	_current_view = view_state
 	_clear_children(_modal_vbox)
 	_st_equation_label = null
-	_auto_dwell_total = 0.0
-	_auto_dwell_left = 0.0
-	_auto_dwell_option_id = ""
-	_auto_dwell_card_id = ""
-	_auto_dwell_finishing = false
-	_auto_dwell_hover_paused = false
-	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
-	_auto_dwell_mouse_moved = false
-	_auto_dwell_bar = null
-	_auto_dwell_hint = null
-	if _modal_panel != null:
-		_modal_panel.modulate.a = 1.0
+	_kill_auto_dwell()
+	if _modal_panel != null and _default_panel_style != null:
+		_modal_panel.add_theme_stylebox_override("panel", _default_panel_style)
+		_modal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	if request.is_empty():
 		clear_request()
@@ -224,8 +245,9 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 		return
 
 	visible = true
+	var is_phase_banner: bool = prompt.begins_with("phase_banner:")
 	var is_auto_showcase: bool = (prompt == "chaos_token_reveal" or prompt.begins_with("encounter_reveal:"))
-	var is_compact_top: bool = (prompt == "commit_cards" or kind == "response_window")
+	var is_compact_top: bool = (is_phase_banner or prompt == "commit_cards" or kind == "response_window")
 	_mount_modal(is_compact_top)
 	_backdrop.visible = not is_compact_top
 	_backdrop.color = Color(0.02, 0.03, 0.05, 0.42) if is_auto_showcase else Color(0.02, 0.03, 0.05, 0.72)
@@ -243,6 +265,8 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 		"pick_option":
 			if prompt == "picked_difficulty":
 				_build_difficulty_cover(payload)
+			elif prompt.begins_with("phase_banner:"):
+				_build_phase_banner(prompt)
 			elif prompt == "chaos_token_reveal":
 				_build_chaos_reveal_modal()
 			elif prompt.begins_with("encounter_reveal:"):
@@ -271,20 +295,23 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 # =============================================================================
 
 func _build_shell() -> void:
+	# Keep Top HUD Bar (y = 0..44) ALWAYS unoccluded so Undo / Chronicle / Chaos Bag / Restart stay clickable on EVERY modal!
 	_backdrop = ColorRect.new()
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.offset_top = 46
 	_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
 	_backdrop.visible = false
 	add_child(_backdrop)
 
 	_center_host = CenterContainer.new()
 	_center_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center_host.offset_top = 46
 	_center_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center_host)
 
 	_top_host = MarginContainer.new()
 	_top_host.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_top_host.offset_top = 50
+	_top_host.offset_top = 52
 	_top_host.add_theme_constant_override("margin_left", 252)
 	_top_host.add_theme_constant_override("margin_right", 248)
 	_top_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -292,18 +319,18 @@ func _build_shell() -> void:
 
 	_modal_panel = PanelContainer.new()
 	_modal_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.09, 0.12, 0.96)
-	style.border_color = Color(0.84, 0.68, 0.36, 0.95)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.shadow_size = 24
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
-	_modal_panel.add_theme_stylebox_override("panel", style)
+	_default_panel_style = StyleBoxFlat.new()
+	_default_panel_style.bg_color = Color(0.07, 0.09, 0.12, 0.96)
+	_default_panel_style.border_color = Color(0.84, 0.68, 0.36, 0.95)
+	_default_panel_style.set_border_width_all(2)
+	_default_panel_style.set_corner_radius_all(12)
+	_default_panel_style.shadow_size = 24
+	_default_panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
+	_default_panel_style.content_margin_left = 18
+	_default_panel_style.content_margin_right = 18
+	_default_panel_style.content_margin_top = 14
+	_default_panel_style.content_margin_bottom = 14
+	_modal_panel.add_theme_stylebox_override("panel", _default_panel_style)
 	_center_host.add_child(_modal_panel)
 
 	_modal_vbox = VBoxContainer.new()
@@ -424,6 +451,158 @@ func _build_difficulty_cover(payload: Dictionary) -> void:
 			_emit_answer({"kind": "picked_option", "option_id": oid})
 		)
 		opts_col.add_child(card_btn)
+
+
+# =============================================================================
+# Case A1: Sleek Phase Transition Ribbon Banner (Zero-Click Paced Cursor Beat!)
+# =============================================================================
+
+func _build_phase_banner(prompt: String) -> void:
+	var parts: PackedStringArray = prompt.split(":")
+	var phase_key: String = parts[1] if parts.size() >= 2 else "INVESTIGATION"
+	var round_num: int = int(parts[2]) if parts.size() >= 3 else int(_current_view.get("round", 1))
+
+	var roman: String = "Ⅱ"
+	var phase_title: String = "调查阶段"
+	var accent: Color = Color(0.95, 0.80, 0.38)
+	var bg_col: Color = Color(0.09, 0.08, 0.05, 0.90)
+	var icon_name: String = "action"
+	var subtitle: String = "行动点已恢复至 3/3 · 轮到你展开调查"
+	var dwell_sec: float = 1.15
+
+	match phase_key:
+		"ENEMY":
+			roman = "Ⅲ"
+			phase_title = "敌军阶段"
+			accent = Color(0.92, 0.36, 0.34)
+			bg_col = Color(0.14, 0.05, 0.06, 0.90)
+			icon_name = "combat"
+			dwell_sec = 1.10
+			var enemy_cnt: int = _count_in_play_enemies()
+			if enemy_cnt > 0:
+				subtitle = "场上共有 %d 名敌人 · 执行猎手移动与交战攻击" % enemy_cnt
+			else:
+				subtitle = "场上暂无敌人 · 敌军阶段即将安然度过"
+		"UPKEEP":
+			roman = "Ⅳ"
+			phase_title = "补给阶段"
+			accent = Color(0.36, 0.86, 0.64)
+			bg_col = Color(0.05, 0.12, 0.10, 0.90)
+			icon_name = "resource"
+			dwell_sec = 1.30
+			subtitle = "已重置横置卡牌 · 抽 1 张手牌并获得 1 点资源"
+		"MYTHOS":
+			roman = "Ⅰ"
+			phase_title = "神话阶段"
+			accent = Color(0.86, 0.40, 0.68)
+			bg_col = Color(0.12, 0.05, 0.11, 0.90)
+			icon_name = "doom"
+			dwell_sec = 1.35
+			var ag_info: Vector2i = _current_agenda_doom_pair()
+			if ag_info.y > 0:
+				subtitle = "密谋放置 1 枚毁灭（当前 %d/%d）· 即将检查阈值并抽取遭遇牌" % [ag_info.x, ag_info.y]
+			else:
+				subtitle = "密谋放置 1 枚毁灭标记 · 即将抽取遭遇牌"
+		"INVESTIGATION":
+			roman = "Ⅱ"
+			phase_title = "调查阶段"
+			accent = Color(0.95, 0.80, 0.38)
+			bg_col = Color(0.11, 0.09, 0.05, 0.90)
+			icon_name = "clue"
+			dwell_sec = 1.15
+			subtitle = "行动点已恢复至 3/3 · 轮到你展开本回合调查"
+
+	# Sleek translucent ribbon style — keeps the entire 2D board, card flights & token deltas visible!
+	var ribbon_style: StyleBoxFlat = StyleBoxFlat.new()
+	ribbon_style.bg_color = bg_col
+	ribbon_style.border_color = accent
+	ribbon_style.set_border_width_all(2)
+	ribbon_style.set_corner_radius_all(10)
+	ribbon_style.shadow_size = 18
+	ribbon_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
+	ribbon_style.content_margin_left = 20
+	ribbon_style.content_margin_right = 20
+	ribbon_style.content_margin_top = 10
+	ribbon_style.content_margin_bottom = 10
+	_modal_panel.add_theme_stylebox_override("panel", ribbon_style)
+	_modal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_modal_panel.custom_minimum_size = Vector2(560, 0)
+
+	var top_row: HBoxContainer = HBoxContainer.new()
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_row.add_theme_constant_override("separation", 12)
+	_modal_vbox.add_child(top_row)
+
+	var ic_tex: Texture2D = TabletopAssets.icon_for_name(icon_name)
+	if ic_tex != null:
+		top_row.add_child(TabletopAssets.make_icon_rect(ic_tex, Vector2(26, 26)))
+	elif ArkhamIcons.has_icon(icon_name):
+		top_row.add_child(ArkhamIcons.make_icon_label(icon_name, 22, accent))
+
+	var round_badge: PanelContainer = _make_pill_label(
+		"第 %d 回合" % round_num,
+		Color(accent.r * 0.28, accent.g * 0.28, accent.b * 0.28, 0.95),
+		accent,
+		Color(0.98, 0.95, 0.88)
+	)
+	top_row.add_child(round_badge)
+
+	var title_lbl: Label = Label.new()
+	title_lbl.text = "%s  %s" % [roman, phase_title]
+	title_lbl.add_theme_font_size_override("font_size", 22)
+	title_lbl.modulate = accent.lightened(0.24)
+	top_row.add_child(title_lbl)
+
+	var sub_lbl: Label = Label.new()
+	sub_lbl.text = subtitle
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.modulate = Color(0.88, 0.90, 0.94)
+	_modal_vbox.add_child(sub_lbl)
+
+	_deadline_bar = ProgressBar.new()
+	_deadline_bar.visible = false
+	_modal_vbox.add_child(_deadline_bar)
+	_error_label = Label.new()
+	_error_label.visible = false
+	_modal_vbox.add_child(_error_label)
+
+	# Smooth fade-in entrance
+	_modal_panel.modulate.a = 0.0
+	var enter_tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	enter_tw.tween_property(_modal_panel, "modulate:a", 1.0, 0.20)
+
+	_build_auto_dwell_footer(dwell_sec, "continue", "", accent, false)
+
+
+func _count_in_play_enemies() -> int:
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
+	var cnt: int = 0
+	for cid_var: Variant in cards_dict.keys():
+		var c: Dictionary = cards_dict[cid_var] as Dictionary
+		if str(c.get("card_type", "")) == "enemy":
+			var pl: String = str(c.get("place", ""))
+			if pl in ["on", "at", "location", "threat_area", "play", "play_area"]:
+				cnt += 1
+	return cnt
+
+
+func _current_agenda_doom_pair() -> Vector2i:
+	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
+	var ag_id: String = str(_current_view.get("current_agenda_id", ""))
+	if ag_id == "" or not cards_dict.has(ag_id):
+		return Vector2i(0, 0)
+	var ainfo: Dictionary = cards_dict[ag_id] as Dictionary
+	var adef: String = str(ainfo.get("definition_id", ""))
+	var atoks: Dictionary = ainfo.get("tokens", {}) as Dictionary
+	var doom: int = int(atoks.get("doom", 0))
+	var total_doom: int = 0
+	for cid_k: Variant in cards_dict.keys():
+		var c_map: Dictionary = cards_dict[cid_k] as Dictionary
+		var c_pl: String = str(c_map.get("place", ""))
+		if c_pl in ["play", "play_area", "locations", "on", "at", "location", "threat_area", "agenda_deck", "act_deck", ""]:
+			total_doom += int((c_map.get("tokens", {}) as Dictionary).get("doom", 0))
+	return Vector2i(maxi(doom, total_doom), TabletopCatalog.doom_threshold(adef))
 
 
 # =============================================================================
@@ -758,13 +937,20 @@ func _build_chaos_reveal_modal() -> void:
 	_build_auto_dwell_footer(2.35, "continue", "", Color(0.46, 0.90, 0.64) if success else Color(0.94, 0.48, 0.42))
 
 
-func _build_auto_dwell_footer(duration_sec: float, option_id: String, showcased_card_id: String, accent: Color) -> void:
+func _build_auto_dwell_footer(
+	duration_sec: float,
+	option_id: String,
+	showcased_card_id: String,
+	accent: Color,
+	allow_hover_pause: bool = true
+) -> void:
 	_auto_dwell_total = duration_sec
 	_auto_dwell_left = duration_sec
 	_auto_dwell_option_id = option_id
 	_auto_dwell_card_id = showcased_card_id
 	_auto_dwell_finishing = false
 	_auto_dwell_hover_paused = false
+	_auto_dwell_hover_enabled = allow_hover_pause
 	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
 	_auto_dwell_mouse_moved = false
 
@@ -773,7 +959,7 @@ func _build_auto_dwell_footer(duration_sec: float, option_id: String, showcased_
 	_modal_vbox.add_child(dwell_v)
 
 	_auto_dwell_bar = ProgressBar.new()
-	_auto_dwell_bar.custom_minimum_size = Vector2(0, 6)
+	_auto_dwell_bar.custom_minimum_size = Vector2(0, 5 if not allow_hover_pause else 6)
 	_auto_dwell_bar.show_percentage = false
 	_auto_dwell_bar.value = 100.0
 	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -786,12 +972,15 @@ func _build_auto_dwell_footer(duration_sec: float, option_id: String, showcased_
 	_auto_dwell_bar.add_theme_stylebox_override("fill", fg_sb)
 	dwell_v.add_child(_auto_dwell_bar)
 
-	_auto_dwell_hint = Label.new()
-	_auto_dwell_hint.text = "展示滞留中 · 即将自动继续（悬停卡牌可暂留）"
-	_auto_dwell_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_auto_dwell_hint.add_theme_font_size_override("font_size", 11)
-	_auto_dwell_hint.modulate = Color(0.70, 0.78, 0.86)
-	dwell_v.add_child(_auto_dwell_hint)
+	if allow_hover_pause:
+		_auto_dwell_hint = Label.new()
+		_auto_dwell_hint.text = "展示滞留中 · 即将自动继续（移动鼠标悬停可暂留）"
+		_auto_dwell_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_auto_dwell_hint.add_theme_font_size_override("font_size", 11)
+		_auto_dwell_hint.modulate = Color(0.70, 0.78, 0.86)
+		dwell_v.add_child(_auto_dwell_hint)
+	else:
+		_auto_dwell_hint = null
 
 
 func _test_kind_zh(kind_s: String) -> String:

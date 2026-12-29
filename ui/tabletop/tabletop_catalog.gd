@@ -956,6 +956,20 @@ static func prompt_label(prompt: String) -> String:
 		return "选择打出路径 · %s" % prompt.trim_prefix("path_choice:")
 	if prompt.begins_with("encounter_reveal:"):
 		return "遭遇牌揭示"
+	if prompt.begins_with("phase_banner:"):
+		var parts: PackedStringArray = prompt.split(":")
+		var pk: String = parts[1] if parts.size() >= 2 else ""
+		match pk:
+			"ENEMY":
+				return "阶段切换 · 敌军阶段"
+			"UPKEEP":
+				return "阶段切换 · 补给阶段"
+			"MYTHOS":
+				return "阶段切换 · 神话阶段"
+			"INVESTIGATION":
+				return "阶段切换 · 调查阶段"
+			_:
+				return "阶段切换"
 	return prompt
 
 

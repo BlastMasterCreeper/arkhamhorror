@@ -51,6 +51,13 @@ pub struct RulesSession {
     interaction_log: Vec<InteractionAuditEntry>,
     rng_mode: crate::rng::RngMode,
     undo_stack: Vec<UndoCheckpoint>,
+    in_internal_dispatch: bool,
+}
+
+fn is_non_decision_prompt(prompt: &str) -> bool {
+    prompt == "chaos_token_reveal"
+        || prompt.starts_with("encounter_reveal:")
+        || prompt.starts_with("phase_banner:")
 }
 
 const MAX_UNDO_DEPTH: usize = 64;
@@ -241,6 +248,7 @@ impl RulesSession {
             interaction_log: Vec::new(),
             rng_mode,
             undo_stack: Vec::new(),
+            in_internal_dispatch: false,
         }
     }
 
@@ -257,6 +265,7 @@ impl RulesSession {
         self.pending_interaction = None;
         self.interaction_log.clear();
         self.undo_stack.clear();
+        self.in_internal_dispatch = false;
     }
 
     pub fn definitions(&self) -> &DefinitionTable {
@@ -435,8 +444,19 @@ impl RulesSession {
         controller_id: &str,
         seed: u64,
     ) -> Result<IrRunOutcome, HostError> {
+        let standalone = !self.in_internal_dispatch && flow_id != "seq.campaign" && self.snap.gen > 0;
+        if standalone {
+            self.push_undo_checkpoint();
+        }
         let exec = IrExecState::for_flow(flow_id, step_env, source_card_id, controller_id, seed);
-        self.drive_ir_exec(exec)
+        let outcome = self.drive_ir_exec(exec)?;
+        if standalone && !matches!(outcome, IrRunOutcome::NeedInteraction { .. }) {
+            // Standalone flow completed without suspending; clear any pre-existing stale action window
+            // so host/UI cleanly re-opens an up-to-date window against the mutated board.
+            self.pending_interaction = None;
+            self.active_action_window_inv = None;
+        }
+        Ok(outcome)
     }
 
     pub fn trigger_flow_json(
@@ -488,6 +508,8 @@ impl RulesSession {
         seed: u64,
     ) -> Result<InteractionStepDto, HostError> {
         self.snap.run.framework.step = "INVESTIGATION".into();
+        self.ir_exec = None;
+        self.pending_play_path_choice = None;
         let pi_id = format!("pw_action_{}_{}", investigator_id, self.snap.gen + 1);
         let req = build_action_window(
             &self.snap,
@@ -518,6 +540,8 @@ impl RulesSession {
                 self.snap.run.focus.open_must_ask_id = interaction.interaction_id.clone();
                 self.pending_interaction = Some(interaction.clone());
                 self.ir_exec = Some(exec);
+                self.active_action_window_inv = None;
+                self.pending_play_path_choice = None;
             }
             IrRunOutcome::Done { .. } | IrRunOutcome::Halt { .. } => {
                 self.ir_exec = None;
@@ -590,6 +614,20 @@ impl RulesSession {
     }
 
     fn push_undo_checkpoint(&mut self) {
+        let cur_pi_id = self
+            .pending_interaction
+            .as_ref()
+            .map(|r| r.interaction_id.as_str());
+        if self.undo_stack.last().is_some_and(|cp| {
+            cp.snap.gen == self.snap.gen
+                && cp
+                    .pending_interaction
+                    .as_ref()
+                    .map(|r| r.interaction_id.as_str())
+                    == cur_pi_id
+        }) {
+            return;
+        }
         if self.undo_stack.len() >= MAX_UNDO_DEPTH {
             self.undo_stack.remove(0);
         }
@@ -764,17 +802,42 @@ impl RulesSession {
             .as_ref()
             .ok_or(HostError::NoPendingInteraction)?;
         validate_answer(req, &ans).map_err(HostError::Interaction)?;
-        self.push_undo_checkpoint();
+        let should_checkpoint = !is_non_decision_prompt(&req.prompt);
+        if should_checkpoint {
+            self.push_undo_checkpoint();
+        }
         let req = self.pending_interaction.take().unwrap();
+        if req.prompt == "picked_difficulty" {
+            if let InteractionAnswerPayload::PickedOption { option_id: Some(opt) } = &ans.payload {
+                let diff_zh = match opt.as_str() {
+                    "easy" => "简单",
+                    "standard" => "普通",
+                    "hard" => "困难",
+                    "expert" => "专家",
+                    other => other,
+                };
+                self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                    text: format!("选择战役难度：{diff_zh}"),
+                    round: self.snap.data.framework.round,
+                });
+            }
+        }
         self.snap.run.focus.open_must_ask_id.clear();
         let audit = self.record_interaction_resolution(&req, &ans, false, false);
         let fallback_seed = self.snap.run.rng.root_seed;
-        match self.resume_after_interaction(&req, &ans, audit, fallback_seed) {
+        self.in_internal_dispatch = true;
+        let res = self.resume_after_interaction(&req, &ans, audit, fallback_seed);
+        self.in_internal_dispatch = false;
+        match res {
             Ok(step) => Ok(step),
             Err(err) => {
                 // Roll back the undo checkpoint atomically so invalid kernel sub-validations
                 // (e.g. non-exact-cover slot discard) keep the pending interaction open cleanly!
-                let _ = self.undo();
+                if should_checkpoint {
+                    let _ = self.undo();
+                } else {
+                    self.pending_interaction = Some(req);
+                }
                 Err(err)
             }
         }
@@ -791,10 +854,13 @@ impl RulesSession {
         &mut self,
         seed: u64,
     ) -> Result<InteractionStepDto, HostError> {
-        if self.pending_interaction.is_none() {
+        let Some(req_ref) = self.pending_interaction.as_ref() else {
             return Err(HostError::NoPendingInteraction);
+        };
+        let should_checkpoint = !is_non_decision_prompt(&req_ref.prompt);
+        if should_checkpoint {
+            self.push_undo_checkpoint();
         }
-        self.push_undo_checkpoint();
         let req = self.pending_interaction.take().unwrap();
         self.snap.run.focus.open_must_ask_id.clear();
         let eff_seed = if self.auto_choice_mode == AutoChoiceMode::Random {
@@ -804,8 +870,26 @@ impl RulesSession {
         };
         let ans =
             auto_answer(&req, self.auto_choice_mode, eff_seed).map_err(HostError::Interaction)?;
+        if req.prompt == "picked_difficulty" {
+            if let InteractionAnswerPayload::PickedOption { option_id: Some(opt) } = &ans.payload {
+                let diff_zh = match opt.as_str() {
+                    "easy" => "简单",
+                    "standard" => "普通",
+                    "hard" => "困难",
+                    "expert" => "专家",
+                    other => other,
+                };
+                self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                    text: format!("选择战役难度：{diff_zh}"),
+                    round: self.snap.data.framework.round,
+                });
+            }
+        }
         let audit = self.record_interaction_resolution(&req, &ans, true, false);
-        self.resume_after_interaction(&req, &ans, audit, eff_seed)
+        self.in_internal_dispatch = true;
+        let res = self.resume_after_interaction(&req, &ans, audit, eff_seed);
+        self.in_internal_dispatch = false;
+        res
     }
 
     fn resume_after_interaction(
@@ -1254,7 +1338,7 @@ impl RulesSession {
                 }]);
             }
             self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
-                text: format!("打出支援 {code}（花费 {eff_res} 资源）"),
+                text: format!("打出支援《{code}》（花费 {eff_res} 资源）"),
                 round: self.snap.data.framework.round,
             });
             // Run `crate::slot` overflow exact-cover reconciliation (and any AOO) on Asset enter play!
@@ -1262,6 +1346,16 @@ impl RulesSession {
             exec.push_slot_reconcile(inv_id, card_id);
             return self.drive_ir_exec(exec);
         }
+
+        let play_tag = if act_cost == 0 {
+            "快速打出事件"
+        } else {
+            "打出事件"
+        };
+        self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+            text: format!("{play_tag}《{code}》（花费 {eff_res} 资源）"),
+            round: self.snap.data.framework.round,
+        });
 
         if let Some(ab_id) = ability_id {
             if !aoo_stmts.is_empty() {
@@ -1479,6 +1573,19 @@ impl RulesSession {
             let mut env = BTreeMap::new();
             env.insert("subject".into(), IrVal::Str(act_id.into()));
             return self.trigger_flow("seq.advance", env, act_id, inv_id, seed);
+        }
+        if let Some(code) = self
+            .snap
+            .data
+            .board
+            .cards
+            .get(card_id)
+            .map(|c| c.definition_id.clone())
+        {
+            self.snap.data.facts.chronicle.log.push(crate::world::LogEntry {
+                text: format!("发动能力《{code}》"),
+                round: self.snap.data.framework.round,
+            });
         }
         self.trigger_ability(ability_id, card_id, inv_id, BTreeMap::new(), seed)
     }
@@ -1757,12 +1864,8 @@ impl RulesSession {
         }));
 
         // ==================== Phase 2: Round N+1 Investigation Begins ====================
-        chain.push(IrStmt::Flow(FlowStmt {
-            flow_id: "seq.investigation".into(),
-            env: BTreeMap::from([("step".into(), Value::String("phase_begins".into()))]),
-            inserts: Vec::new(),
-            body: Vec::new(),
-        }));
+        // Refill 3 action points BEFORE `phase_begins` so the Investigation phase banner visibly
+        // shows `3/3` action pips lighting up in sync with the phase cursor arriving at Ⅱ 调查!
         for inv_id in &inv_ids {
             chain.push(IrStmt::TransferMarker(crate::ir::TransferMarkerStmt {
                 kind: Value::String("action".into()),
@@ -1771,6 +1874,12 @@ impl RulesSession {
                 to: Value::String(inv_id.clone()),
             }));
         }
+        chain.push(IrStmt::Flow(FlowStmt {
+            flow_id: "seq.investigation".into(),
+            env: BTreeMap::from([("step".into(), Value::String("phase_begins".into()))]),
+            inserts: Vec::new(),
+            body: Vec::new(),
+        }));
 
         let exec = IrExecState::for_statements(chain, &lead, &lead, seed);
         self.drive_ir_exec(exec)
