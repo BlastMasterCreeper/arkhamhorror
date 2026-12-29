@@ -67,6 +67,9 @@ var _st_equation_label: RichTextLabel = null
 # assign_amounts state
 var _assign_values: Dictionary = {}
 var _assign_value_labels: Dictionary = {}
+var _assign_bounds: Dictionary = {}
+var _assign_inc_buttons: Dictionary = {}
+var _assign_dec_buttons: Dictionary = {}
 var _assign_confirm_btn: Button = null
 var _assign_status_label: Label = null
 
@@ -1269,6 +1272,9 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	_modal_panel.custom_minimum_size = Vector2(680, 0)
 	_assign_values.clear()
 	_assign_value_labels.clear()
+	_assign_bounds.clear()
+	_assign_inc_buttons.clear()
+	_assign_dec_buttons.clear()
 
 	var res_kind: String = str(payload.get("resource_kind", ""))
 	var res_zh: String = TabletopCatalog.resource_label(res_kind)
@@ -1305,6 +1311,7 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		var max_var: Variant = t.get("max_amount", null)
 		var max_amt: int = -1 if max_var == null else int(max_var)
 		_assign_values[tid] = min_amt
+		_assign_bounds[tid] = {"min": min_amt, "max": max_amt}
 
 		var col: VBoxContainer = VBoxContainer.new()
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1339,6 +1346,7 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		var dec_btn: Button = _styled_button(" − ", Color(0.22, 0.24, 0.30), Color(0.50, 0.54, 0.64))
 		dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(dec_btn)
+		_assign_dec_buttons[tid] = dec_btn
 
 		var kind_icon_name: String = "damage" if res_kind == "damage" else ("horror" if res_kind == "horror" else ("clue" if res_kind == "clue" else ""))
 		if kind_icon_name != "":
@@ -1361,6 +1369,7 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 		var inc_btn: Button = _styled_button(" + ", Color(0.48, 0.18, 0.20), Color(0.92, 0.44, 0.42))
 		inc_btn.pressed.connect(_adjust_assign.bind(tid, 1, min_amt, max_amt, res_kind, min_total, max_total, optional))
 		ctrl_row.add_child(inc_btn)
+		_assign_inc_buttons[tid] = inc_btn
 
 	var footer: HBoxContainer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1717,9 +1726,16 @@ func _adjust_assign(
 	optional: bool
 ) -> void:
 	var cur: int = int(_assign_values.get(tid, 0))
+	var other_total: int = 0
+	for k: Variant in _assign_values.keys():
+		if str(k) != tid:
+			other_total += int(_assign_values[k])
 	var next: int = maxi(min_amt, cur + delta)
 	if max_amt >= 0:
 		next = mini(max_amt, next)
+	if max_total >= 0:
+		var pool_cap: int = maxi(min_amt, max_total - other_total)
+		next = mini(pool_cap, next)
 	_assign_values[tid] = next
 	var lbl_var: Variant = _assign_value_labels.get(tid, null)
 	if lbl_var is Label:
@@ -1764,8 +1780,27 @@ func _update_assign_status(res_kind: String, min_total: int, max_total: int, opt
 	var target_str: String = str(min_total) if min_total == max_total else "%d ~ %d" % [min_total, max_total]
 	var valid: bool = (total == 0 and (optional or min_total == 0)) or (total >= min_total and (max_total < 0 or total <= max_total))
 	if _assign_status_label != null:
-		_assign_status_label.text = "待分配 %s：已分配 %d / 目标 %s" % [kind_zh, total, target_str]
+		if max_total >= 0:
+			var rem: int = maxi(0, max_total - total)
+			var rem_str: String = "已全部分配" if rem == 0 else ("还可分配 %d" % rem)
+			_assign_status_label.text = "待分配 %s：已分配 %d / 目标 %s（%s）" % [kind_zh, total, target_str, rem_str]
+		else:
+			_assign_status_label.text = "待分配 %s：已分配 %d / 目标 %s" % [kind_zh, total, target_str]
 		_assign_status_label.modulate = Color(0.56, 0.92, 0.66) if valid else Color(0.96, 0.78, 0.40)
+	for tid_var: Variant in _assign_values.keys():
+		var tid: String = str(tid_var)
+		var cur: int = int(_assign_values[tid])
+		var b: Dictionary = _assign_bounds.get(tid, {}) as Dictionary
+		var min_amt: int = int(b.get("min", 0))
+		var max_amt: int = int(b.get("max", -1))
+		var dec_var: Variant = _assign_dec_buttons.get(tid, null)
+		if dec_var is Button:
+			(dec_var as Button).disabled = cur <= min_amt
+		var inc_var: Variant = _assign_inc_buttons.get(tid, null)
+		if inc_var is Button:
+			var at_card_cap: bool = max_amt >= 0 and cur >= max_amt
+			var at_pool_cap: bool = max_total >= 0 and total >= max_total
+			(inc_var as Button).disabled = at_card_cap or at_pool_cap
 	if _assign_confirm_btn != null:
 		_assign_confirm_btn.disabled = not valid
 
