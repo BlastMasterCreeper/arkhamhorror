@@ -86,6 +86,7 @@ fn fold_matches(fold: &ModifierPayload, stat_key: &str) -> bool {
 fn apply_op(current: i32, fold: &ModifierPayload) -> i32 {
     match fold.op.as_str() {
         "add" => current.saturating_add(fold.value),
+        "sub" => current.saturating_sub(fold.value),
         "set" => fold.value,
         _ => current,
     }

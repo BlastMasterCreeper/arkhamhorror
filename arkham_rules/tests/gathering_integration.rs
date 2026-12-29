@@ -3494,3 +3494,158 @@ fn ally_in_play_prompts_damage_and_horror_assignment_and_triggers_guard_dog_reac
         "Guard Dog reached 1/1 horror and must be defeated to discard!"
     );
 }
+
+#[test]
+fn flashlight_01587_lowers_location_shroud_by_2_for_this_skill_test_only() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    session.set_interactive_skill_tests(true);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+
+    // Setup Study (shroud 2, 2 clues) + 5 resources + put Flashlight (01587) & Deduction in hand
+    let _ = session
+        .trigger_flow_json(
+            "seq.setup",
+            r#"{"step":"scenario_setup","scenario_id":"the_gathering"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.gain_resource",
+            r#"{"amount":5,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            2,
+        )
+        .unwrap();
+    let _ = session
+        .commit_intents(&[
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_flashlight_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+            arkham_rules::intent::Intent::MoveCard {
+                card_id: "c_deduction_1".into(),
+                from_region: "investigator_deck_inv_roland".into(),
+                to_region: "hand_inv_roland".into(),
+            },
+        ])
+        .unwrap();
+
+    // Play Flashlight via action window (2 resources, enters with 3 supplies)
+    let pw1 = match session.open_action_window("inv_roland", 3).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window, got {other:?}"),
+    };
+    let _ = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw1.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("play_asset:c_flashlight_1".into()),
+            },
+        })
+        .unwrap();
+    assert_eq!(
+        session.view_state().cards["c_flashlight_1"]
+            .tokens
+            .get("supply")
+            .copied()
+            .unwrap_or(0),
+        3
+    );
+
+    // 1. Activate Flashlight (`01587:action:0`) at Study (shroud 2):
+    //    - Spends 1 supply (3 -> 2)
+    //    - At ST.2 commit_cards, difficulty MUST already be 0 (2 - 2 = 0)!
+    let pw2 = match session.open_action_window("inv_roland", 4).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window with Flashlight activate, got {other:?}"),
+    };
+    let fl_eid = match &pw2.payload {
+        InteractionPayload::PlayerWindow { entries, .. } => entries
+            .iter()
+            .find(|e| e.card_id == "c_flashlight_1" && e.ability_id == "01587:action:0" && e.enabled)
+            .expect("Flashlight 01587:action:0 must be enabled")
+            .entry_id
+            .clone(),
+        other => panic!("expected PlayerWindow, got {other:?}"),
+    };
+    let st2_step = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw2.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some(fl_eid),
+            },
+        })
+        .unwrap();
+    let commit_pi = match st2_step {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected ST.2 commit_cards, got {other:?}"),
+    };
+    assert_eq!(commit_pi.prompt, "commit_cards");
+    let st_dto = session
+        .view_state()
+        .active_skill_test
+        .expect("active_skill_test must exist at ST.2");
+    assert_eq!(
+        st_dto.difficulty, 0,
+        "Flashlight (01587) MUST lower Study's shroud from 2 to 0 at ST.2!"
+    );
+
+    // Force a `-4` chaos token (lowering Roland's intellect 3 - 4 = 0):
+    // With difficulty == 0, `0 >= 0` STILL SUCCEEDS and discovers 1 clue!
+    session.snapshot_mut().data.chaos_bag.tokens = vec![arkham_rules::chaos::ChaosToken::numeric("tok_m4", -4)];
+    let done = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: commit_pi.interaction_id,
+            payload: InteractionAnswerPayload::PickedEntities { entity_ids: vec![] },
+        })
+        .unwrap();
+    assert!(matches!(done, InteractionStepDto::Resolved { .. }));
+    let vs_after = session.view_state();
+    assert_eq!(
+        vs_after.investigators[0].clues, 1,
+        "Flashlight at shroud 2 -> difficulty 0 must succeed even on -4 token (0 vs 0)!"
+    );
+    assert_eq!(
+        vs_after.cards["c_flashlight_1"]
+            .tokens
+            .get("supply")
+            .copied()
+            .unwrap_or(0),
+        2
+    );
+    assert!(
+        vs_after
+            .remembered
+            .get("last_skill_test")
+            .is_some_and(|s| s.contains("vs 难度 0") && s.contains("成功")),
+        "Skill test summary must show difficulty 0 and success: {:?}",
+        vs_after.remembered.get("last_skill_test")
+    );
+
+    // 2. Verify `this_skill_test` shroud modifier EXPIRED after test cleanup:
+    //    Next basic Investigate at Study must be back to difficulty 2!
+    let pw3 = match session.open_action_window("inv_roland", 5).unwrap() {
+        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected action window for basic investigate, got {other:?}"),
+    };
+    let st2_basic = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pw3.interaction_id,
+            payload: InteractionAnswerPayload::PlayerWindowChoice {
+                entry_id: Some("basic:investigate:loc_study".into()),
+            },
+        })
+        .unwrap();
+    assert!(matches!(st2_basic, InteractionStepDto::NeedInteraction { .. }));
+    assert_eq!(
+        session.view_state().active_skill_test.unwrap().difficulty,
+        2,
+        "After Flashlight test ends, Study's shroud must revert back to 2!"
+    );
+}

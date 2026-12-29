@@ -310,7 +310,8 @@ pub fn eval_spawn_diversion(
     None
 }
 
-/// Effective Shroud of `loc_id` = printed `PrintedProfile::shroud` + active `constant` `"shroud"` delta.
+/// Effective Shroud of `loc_id` = printed `PrintedProfile::shroud` + active `constant` `"shroud"` delta
+/// + active runtime `FoldStat` `"shroud"` policies (e.g. Flashlight `01587` `-2 shroud` during this skill test).
 pub fn effective_location_shroud(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -326,10 +327,11 @@ pub fn effective_location_shroud(
         .map(|p| p.shroud)
         .unwrap_or(2);
     let delta = eval_constant_stat_delta(snap, defs, corpus, loc_id, "shroud", &BTreeMap::new());
-    (printed + delta).max(0)
+    let folded = crate::query::query_stat_for_subject(&snap.data, printed + delta, "shroud", loc_id);
+    folded.max(0)
 }
 
-/// Effective Enemy Fight value = printed `PrintedProfile::enemy_fight` + active `constant` `"enemy_fight"` delta.
+/// Effective Enemy Fight value = printed `PrintedProfile::enemy_fight` + active `constant` & runtime `"enemy_fight"` modifiers.
 pub fn effective_enemy_fight(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -346,10 +348,12 @@ pub fn effective_enemy_fight(
         .unwrap_or(3);
     let delta =
         eval_constant_stat_delta(snap, defs, corpus, enemy_id, "enemy_fight", &BTreeMap::new());
-    (printed + delta).max(0)
+    let folded =
+        crate::query::query_stat_for_subject(&snap.data, printed + delta, "enemy_fight", enemy_id);
+    folded.max(0)
 }
 
-/// Effective Enemy Evade value = printed `PrintedProfile::enemy_evade` + active `constant` `"enemy_evade"` delta.
+/// Effective Enemy Evade value = printed `PrintedProfile::enemy_evade` + active `constant` & runtime `"enemy_evade"` modifiers.
 pub fn effective_enemy_evade(
     snap: &Snapshot,
     defs: &DefinitionTable,
@@ -366,7 +370,9 @@ pub fn effective_enemy_evade(
         .unwrap_or(3);
     let delta =
         eval_constant_stat_delta(snap, defs, corpus, enemy_id, "enemy_evade", &BTreeMap::new());
-    (printed + delta).max(0)
+    let folded =
+        crate::query::query_stat_for_subject(&snap.data, printed + delta, "enemy_evade", enemy_id);
+    folded.max(0)
 }
 
 // ============================================================================

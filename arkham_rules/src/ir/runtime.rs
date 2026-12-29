@@ -1747,6 +1747,7 @@ impl IrExecState {
             {
                 return;
             }
+            let op_str = obj.get("op").and_then(Value::as_str).unwrap_or("add");
             let delta = obj
                 .get("value")
                 .map(|v| eval_expr(snap, defs, &self.env, v).as_i64() as i32)
@@ -1789,7 +1790,7 @@ impl IrExecState {
                     body: PolicyBody::FoldStat {
                         fold: ModifierPayload {
                             stat: effective_stat.into(),
-                            op: "add".into(),
+                            op: op_str.into(),
                             value: delta,
                             plan_kind: plan_kind.into(),
                             ..ModifierPayload::default()
@@ -1800,7 +1801,7 @@ impl IrExecState {
             snap.gen += 1;
             self.last_created = true;
             self.trace
-                .push(format!("register_stat:{effective_stat}+{delta}"));
+                .push(format!("register_stat:{effective_stat}:{op_str}:{delta}"));
         }
     }
 
@@ -3555,29 +3556,14 @@ impl IrExecState {
         }
     }
 
-    fn begin_skill_test(
-        &mut self,
-        snap: &mut Snapshot,
+    fn compute_skill_test_difficulty(
+        &self,
+        snap: &Snapshot,
         defs: &DefinitionTable,
         corpus: &IrCorpus,
-        inserts: Vec<FlowInsert>,
-        env_backup: IrEnv,
-    ) {
-        let inv = self
-            .env
-            .step_env
-            .get("investigator")
-            .and_then(IrVal::as_str)
-            .map(ToString::to_string)
-            .unwrap_or_else(|| self.env.resolve_ref(snap, "performing").to_memory_string());
-        let skill = self
-            .env
-            .step_env
-            .get("skill")
-            .and_then(IrVal::as_str)
-            .unwrap_or("intellect")
-            .to_string();
-        let difficulty = if let Some(d) = self.env.step_env.get("difficulty") {
+        inv: &str,
+    ) -> i32 {
+        let base_diff = if let Some(d) = self.env.step_env.get("difficulty") {
             d.as_i64() as i32
         } else {
             let tk = self
@@ -3608,13 +3594,39 @@ impl IrExecState {
                     .step_env
                     .get("location")
                     .and_then(|v| v.as_id_list().into_iter().next())
-                    .or_else(|| resolve_location_of(snap, &inv))
+                    .or_else(|| resolve_location_of(snap, inv))
                     .unwrap_or_default();
                 effective_location_shroud(snap, defs, corpus, &lid)
             } else {
                 2
             }
         };
+        crate::query::query_stat(&snap.data, base_diff, "difficulty").max(0)
+    }
+
+    fn begin_skill_test(
+        &mut self,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+        inserts: Vec<FlowInsert>,
+        env_backup: IrEnv,
+    ) {
+        let inv = self
+            .env
+            .step_env
+            .get("investigator")
+            .and_then(IrVal::as_str)
+            .map(ToString::to_string)
+            .unwrap_or_else(|| self.env.resolve_ref(snap, "performing").to_memory_string());
+        let skill = self
+            .env
+            .step_env
+            .get("skill")
+            .and_then(IrVal::as_str)
+            .unwrap_or("intellect")
+            .to_string();
+        let difficulty = self.compute_skill_test_difficulty(snap, defs, corpus, &inv);
         let printed_skill = snap
             .data
             .board
@@ -3685,7 +3697,16 @@ impl IrExecState {
                 }
             }
             SkillTestRuntimePhase::St2CommitWindow => {
+                // Recompute difficulty AFTER `after_st_1_frame` inserts run (e.g. Flashlight `01587` -2 shroud)!
+                let inv_for_diff = snap
+                    .run
+                    .skill_tests
+                    .last()
+                    .map(|st| st.investigator_id.clone())
+                    .unwrap_or_default();
+                let eff_diff = self.compute_skill_test_difficulty(snap, defs, corpus, &inv_for_diff);
                 if let Some(st) = snap.run.skill_tests.last_mut() {
+                    st.difficulty = eff_diff;
                     st.st_step = "ST.2".into();
                 }
                 self.frames.push(IrFrame::SkillTestStep {
@@ -3802,6 +3823,18 @@ impl IrExecState {
                 self.push_forced_hooks(snap, corpus, sym_hooks);
             }
             SkillTestRuntimePhase::DetermineSuccessAndPrompt => {
+                // Recompute live difficulty in ST.5/ST.6 so `this_skill_test` shroud/fight/evade/difficulty
+                // modifiers (e.g. Flashlight -2 shroud) always apply at determination time too!
+                let inv_for_diff = snap
+                    .run
+                    .skill_tests
+                    .last()
+                    .map(|st| st.investigator_id.clone())
+                    .unwrap_or_default();
+                let live_diff = self.compute_skill_test_difficulty(snap, defs, corpus, &inv_for_diff);
+                if let Some(st) = snap.run.skill_tests.last_mut() {
+                    st.difficulty = live_diff;
+                }
                 // Compute modified skill (base + committed cards + folded skill_value + typed skill modifiers + chaos)
                 let (inv_id, source_card_id, skill_key, base_skill, commit_bonus, difficulty, chaos_mod, auto_fail, tok_label) = {
                     let st = snap.run.skill_tests.last().unwrap();
