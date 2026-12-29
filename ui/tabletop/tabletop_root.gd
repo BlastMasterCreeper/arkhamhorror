@@ -78,6 +78,24 @@ var _resolution_overlay: PanelContainer
 var _resolution_title: Label
 var _resolution_body: Label
 
+# Unified Action Confirmation Bar (prevents accidental 1-click board/dock triggers)
+var _confirm_bar: PanelContainer
+var _confirm_title_lbl: Label
+var _confirm_detail_lbl: Label
+var _confirm_ok_btn: Button
+var _staged_action: Dictionary = {} # {key, label, detail, aoo_warn, on_confirm: Callable}
+
+# Hand Card Drag-to-Play Overlay State
+var _dragging_card_id: String = ""
+var _dragging_def_id: String = ""
+var _dragging_pi_id: String = ""
+var _dragging_entry_id: String = ""
+var _drag_ghost: CardWidget = null
+var _drag_drop_banner: PanelContainer = null
+var _drag_drop_lbl: Label = null
+var _drag_in_zone: bool = false
+var _drag_prev_mouse: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -88,11 +106,46 @@ func _ready() -> void:
 	_boot_rules_bridge()
 
 
+func _input(event: InputEvent) -> void:
+	if _dragging_card_id != "":
+		if event is InputEventMouseMotion:
+			_update_hand_drag(get_viewport().get_mouse_position())
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+				_finish_hand_drag(get_viewport().get_mouse_position())
+				get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+				_cancel_hand_drag("已取消打出")
+				get_viewport().set_input_as_handled()
+				return
+		if event is InputEventKey:
+			var dkev: InputEventKey = event as InputEventKey
+			if dkev.pressed and dkev.keycode == KEY_ESCAPE:
+				_cancel_hand_drag("已取消打出")
+				get_viewport().set_input_as_handled()
+				return
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo:
 			if kev.keycode == KEY_ESCAPE:
+				if _dragging_card_id != "":
+					_cancel_hand_drag("已取消打出")
+					get_viewport().set_input_as_handled()
+					return
+				if not _staged_action.is_empty():
+					_clear_staged_action("已取消操作")
+					get_viewport().set_input_as_handled()
+					return
+				if _motion_layer != null and _motion_layer.skip_active_dwells():
+					get_viewport().set_input_as_handled()
+					return
 				if _context_menu != null and _context_menu.close_topmost():
 					get_viewport().set_input_as_handled()
 					return
@@ -108,6 +161,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					_debug_drawer.visible = false
 					get_viewport().set_input_as_handled()
 					return
+			elif kev.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _staged_action.is_empty():
+				_confirm_staged_action()
+				get_viewport().set_input_as_handled()
+				return
+			elif kev.keycode == KEY_SPACE and _motion_layer != null and _motion_layer.has_active_dwells():
+				_motion_layer.skip_active_dwells()
+				get_viewport().set_input_as_handled()
+				return
 			elif kev.ctrl_pressed and kev.keycode == KEY_Z:
 				_on_undo_pressed()
 				get_viewport().set_input_as_handled()
@@ -553,7 +614,7 @@ func _build_tabletop_ui() -> void:
 	_hand_panel.add_child(hand_overlay_host)
 
 	var hand_tag: Label = Label.new()
-	hand_tag.text = "手牌区 · 左键打出 / 右键检视"
+	hand_tag.text = "手牌区 · 向上拖动至牌桌打出 / 右键检视"
 	hand_tag.position = Vector2(6, 2)
 	hand_tag.add_theme_font_size_override("font_size", 10)
 	hand_tag.modulate = Color(0.56, 0.64, 0.72, 0.85)
@@ -567,6 +628,7 @@ func _build_tabletop_ui() -> void:
 	_hand_fan.card_unhovered.connect(_on_card_unhovered)
 	_hand_fan.card_right_clicked_at.connect(_on_card_right_clicked_at)
 	_hand_fan.card_clicked.connect(_on_hand_card_clicked)
+	_hand_fan.card_drag_started.connect(_on_hand_card_drag_started)
 	hand_overlay_host.add_child(_hand_fan)
 
 	# 3C. Right: Structured Investigator Action Dock (236px)
@@ -625,6 +687,8 @@ func _build_tabletop_ui() -> void:
 	_build_log_drawer()
 	_build_debug_drawer()
 	_build_resolution_overlay()
+	_build_action_confirm_bar()
+	_build_drag_drop_banner()
 
 	_motion_layer = CardMotionLayer.new()
 	_motion_layer.bind_art_cache(_art_cache)
@@ -845,6 +909,8 @@ func _refresh_view(animate_transitions: bool = true) -> void:
 		_motion_layer.reset_history()
 
 	_view_state = vs
+	_cancel_hand_drag("")
+	_clear_staged_action("")
 	_rendered_card_widgets.clear()
 	_preview_popup.hide_preview()
 	if _context_menu != null:
@@ -1170,7 +1236,7 @@ func _render_player_cockpit() -> void:
 	_render_equipment_slot_bar(play_ids, cards_dict)
 	if play_ids.is_empty():
 		var empty_l: Label = Label.new()
-		empty_l.text = "（暂无场上支援 · 从下方手牌区左键打出支援卡）"
+		empty_l.text = "（暂无场上支援 · 从下方手牌区向上拖动打出支援卡）"
 		empty_l.add_theme_font_size_override("font_size", 12)
 		empty_l.modulate = Color(0.50, 0.56, 0.64)
 		_play_cards_box.add_child(empty_l)
@@ -1337,7 +1403,7 @@ func _render_player_cockpit() -> void:
 			"playable": playable,
 			"selectable": false,
 			"selected": false,
-			"badge_text": "打出" if playable else "",
+			"badge_text": "↑ 拖出" if playable else "",
 			"badge_color": Color(0.14, 0.52, 0.62, 0.96),
 		})
 	_hand_fan.render_hand(hand_items)
@@ -1706,9 +1772,16 @@ func _on_context_menu_action_chosen(action: Dictionary) -> void:
 	if kind == "player_window":
 		_on_window_entry_direct(str(action.get("interaction_id", "")), str(action.get("entry_id", "")))
 	elif kind == "response_window":
-		_on_interaction_answer_submitted(
-			str(action.get("interaction_id", "")),
-			{"kind": "response_window_choice", "entry_id": str(action.get("entry_id", ""))}
+		var pi_id: String = str(action.get("interaction_id", ""))
+		var eid: String = str(action.get("entry_id", ""))
+		var lbl: String = str(action.get("label", "发动响应"))
+		_stage_action_confirmation(
+			"rw:" + eid,
+			lbl,
+			"确认触发此响应能力？",
+			false,
+			func() -> void:
+				_on_interaction_answer_submitted(pi_id, {"kind": "response_window_choice", "entry_id": eid})
 		)
 	elif kind == "toggle_pick":
 		_interaction_panel.toggle_pick_candidate(str(action.get("entity_id", "")))
@@ -1751,33 +1824,338 @@ func _open_pile_viewer(pile_key: String) -> void:
 
 
 # =============================================================================
-# Interaction Dispatch & Board Direct Callbacks
+# Interaction Dispatch, Drag-to-Play & Action Confirmation Bar
 # =============================================================================
 
-func _on_window_entry_direct(interaction_id: String, entry_id: String) -> void:
+func _build_action_confirm_bar() -> void:
+	_confirm_bar = _make_styled_panel(
+		Color(0.06, 0.085, 0.12, 0.97),
+		Color(0.95, 0.78, 0.34, 0.96),
+		2, 10, 14, 14, 8, 8
+	)
+	_confirm_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_confirm_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_confirm_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_confirm_bar.offset_bottom = -364
+	_confirm_bar.custom_minimum_size = Vector2(460, 0)
+	_confirm_bar.z_index = 105
+	_confirm_bar.visible = false
+	add_child(_confirm_bar)
+
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	_confirm_bar.add_child(h)
+
+	var info_v: VBoxContainer = VBoxContainer.new()
+	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_v.add_theme_constant_override("separation", 2)
+	h.add_child(info_v)
+
+	_confirm_title_lbl = Label.new()
+	_confirm_title_lbl.add_theme_font_size_override("font_size", 14)
+	_confirm_title_lbl.modulate = Color(0.98, 0.94, 0.84)
+	info_v.add_child(_confirm_title_lbl)
+
+	_confirm_detail_lbl = Label.new()
+	_confirm_detail_lbl.add_theme_font_size_override("font_size", 11)
+	_confirm_detail_lbl.modulate = Color(0.76, 0.82, 0.88)
+	info_v.add_child(_confirm_detail_lbl)
+
+	_confirm_ok_btn = _make_hud_btn("✓ 确认执行", Color(0.16, 0.48, 0.34), Color(0.46, 0.92, 0.64))
+	_confirm_ok_btn.custom_minimum_size = Vector2(104, 34)
+	_confirm_ok_btn.add_theme_font_size_override("font_size", 12)
+	_confirm_ok_btn.pressed.connect(_confirm_staged_action)
+	h.add_child(_confirm_ok_btn)
+
+	var cancel_btn: Button = _make_hud_btn("✕ 取消", Color(0.22, 0.16, 0.18), Color(0.68, 0.44, 0.46))
+	cancel_btn.custom_minimum_size = Vector2(72, 34)
+	cancel_btn.add_theme_font_size_override("font_size", 12)
+	cancel_btn.pressed.connect(func() -> void: _clear_staged_action("已取消操作"))
+	h.add_child(cancel_btn)
+
+
+func _build_drag_drop_banner() -> void:
+	_drag_drop_banner = _make_styled_panel(
+		Color(0.06, 0.14, 0.16, 0.92),
+		Color(0.36, 0.88, 0.94, 0.96),
+		2, 10, 18, 18, 8, 8
+	)
+	_drag_drop_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_drag_drop_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_drag_drop_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_drag_drop_banner.offset_bottom = -370
+	_drag_drop_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_drop_banner.z_index = 190
+	_drag_drop_banner.visible = false
+	add_child(_drag_drop_banner)
+
+	_drag_drop_lbl = Label.new()
+	_drag_drop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_drag_drop_lbl.add_theme_font_size_override("font_size", 14)
+	_drag_drop_lbl.modulate = Color(0.92, 0.98, 0.96)
+	_drag_drop_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_drop_banner.add_child(_drag_drop_lbl)
+
+
+func _stage_action_confirmation(
+	key: String,
+	title: String,
+	detail: String,
+	aoo_warn: bool,
+	on_confirm: Callable
+) -> void:
+	# Clicking the exact same action while already staged acts as a quick 2nd-click confirmation!
+	if not _staged_action.is_empty() and str(_staged_action.get("key", "")) == key:
+		_confirm_staged_action()
+		return
+	if _motion_layer != null:
+		_motion_layer.skip_active_dwells()
+	_staged_action = {
+		"key": key,
+		"title": title,
+		"detail": detail,
+		"on_confirm": on_confirm,
+	}
+	_confirm_title_lbl.text = "确认执行：%s" % title
+	_confirm_detail_lbl.text = detail
+	_confirm_detail_lbl.modulate = Color(0.98, 0.56, 0.48) if aoo_warn else Color(0.76, 0.82, 0.88)
+	var sb: StyleBoxFlat = _confirm_bar.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = Color(0.96, 0.40, 0.34, 0.98) if aoo_warn else Color(0.95, 0.78, 0.34, 0.96)
+	_confirm_bar.visible = true
+	_confirm_bar.modulate.a = 0.0
+	var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_confirm_bar, "modulate:a", 1.0, 0.14)
+	_set_status("待确认：%s（点「确认执行」或按 Enter 生效，Esc 取消）" % title, Color(0.96, 0.84, 0.44))
+
+
+func _confirm_staged_action() -> void:
+	if _staged_action.is_empty():
+		return
+	var cb: Variant = _staged_action.get("on_confirm", Callable())
+	_staged_action.clear()
+	if _confirm_bar != null:
+		_confirm_bar.visible = false
+	if cb is Callable and (cb as Callable).is_valid():
+		(cb as Callable).call()
+
+
+func _clear_staged_action(status_msg: String = "") -> void:
+	_staged_action.clear()
+	if _confirm_bar != null:
+		_confirm_bar.visible = false
+	if status_msg != "":
+		_set_status(status_msg, Color(0.72, 0.78, 0.84))
+
+
+func _has_ready_engaged_enemy() -> bool:
+	var invs: Array = _view_state.get("investigators", []) as Array
+	if invs.is_empty() or not (invs[0] is Dictionary):
+		return false
+	var inv_id: String = str((invs[0] as Dictionary).get("card_id", "inv_roland"))
+	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
+	for e_var: Variant in _view_state.get("engagements", []) as Array:
+		if e_var is Dictionary and str((e_var as Dictionary).get("investigator_id", "")) == inv_id:
+			var eid: String = str((e_var as Dictionary).get("enemy_id", ""))
+			var einfo: Dictionary = cards_dict.get(eid, {}) as Dictionary
+			if not bool(einfo.get("exhausted", false)):
+				return true
+	return false
+
+
+func _action_provokes_aoo(entry_id: String, entry: Dictionary) -> bool:
+	if not _has_ready_engaged_enemy():
+		return false
+	if int(entry.get("action_cost", 1)) <= 0:
+		return false
+	if (
+		entry_id.begins_with("basic:fight:")
+		or entry_id.begins_with("basic:evade:")
+		or entry_id.begins_with("basic:engage:")
+		or entry_id == "basic:end_turn"
+		or entry_id.begins_with("advance:")
+	):
+		return false
+	var ab_id: String = str(entry.get("ability_id", ""))
+	if ab_id in ["01115:action:0", "01115:action:1", "01516:action:0", "01520:action:0", "01506:action:0"]:
+		return false
+	return true
+
+
+func _execute_window_entry(interaction_id: String, entry_id: String) -> void:
 	_on_interaction_answer_submitted(interaction_id, {"kind": "player_window_choice", "entry_id": entry_id})
 
 
-func _on_hand_card_clicked(card_id: String, _def_id: String) -> void:
+func _on_window_entry_direct(interaction_id: String, entry_id: String) -> void:
+	var enabled_map: Dictionary = _enabled_window_entries()
+	var entry: Dictionary = enabled_map.get(entry_id, {}) as Dictionary
+	var ab_id: String = str(entry.get("ability_id", ""))
+	var cid: String = str(entry.get("card_id", ""))
+	var label: String = TabletopCatalog.ability_label(ab_id, cid, _view_state, str(entry.get("label", entry_id)))
+	var act_cost: int = int(entry.get("action_cost", 1))
+	var aoo: bool = _action_provokes_aoo(entry_id, entry)
+	var detail_parts: PackedStringArray = PackedStringArray()
+	if act_cost > 0:
+		detail_parts.append("消耗 %d 点行动" % act_cost)
+	else:
+		detail_parts.append("免费 / 快速（0 行动）")
+	if aoo:
+		detail_parts.append("⚠ 将触发已交战敌人的借机攻击！")
+	detail_parts.append("再次点击或按 Enter 立即确认")
+	_stage_action_confirmation(
+		"pw:%s:%s" % [interaction_id, entry_id],
+		label,
+		" · ".join(detail_parts),
+		aoo,
+		func() -> void: _execute_window_entry(interaction_id, entry_id)
+	)
+
+
+func _on_hand_card_clicked(card_id: String, def_id: String) -> void:
+	# Never immediately play on left-click! Play requires dragging upward onto the playmat.
+	var title: String = TabletopCatalog.card_title(def_id, card_id)
+	var pi_id: String = _active_player_window_id()
+	var play_eid: String = _find_play_entry_for_card(card_id, _enabled_window_entries()) if pi_id != "" else ""
+	if play_eid != "":
+		_set_status("请按住《%s》向上拖动至牌桌打出（或右键查看详情）" % title, Color(0.56, 0.88, 0.94))
+	else:
+		_set_status("《%s》当前无法打出 · 可右键检视完整牌面" % title, Color(0.74, 0.78, 0.84))
+
+
+func _on_hand_card_drag_started(card_id: String, def_id: String, screen_pos: Vector2) -> void:
 	var pi_id: String = _active_player_window_id()
 	if pi_id == "":
 		return
 	var play_eid: String = _find_play_entry_for_card(card_id, _enabled_window_entries())
-	if play_eid != "":
-		_on_window_entry_direct(pi_id, play_eid)
+	if play_eid == "":
+		return
+	_clear_staged_action("")
+	if _motion_layer != null:
+		_motion_layer.skip_active_dwells()
+	_preview_popup.hide_preview()
+	if _context_menu != null:
+		_context_menu.close_context_menu()
+
+	_dragging_card_id = card_id
+	_dragging_def_id = def_id
+	_dragging_pi_id = pi_id
+	_dragging_entry_id = play_eid
+	_drag_prev_mouse = screen_pos
+	_drag_in_zone = false
+	_hand_fan.set_card_dragging(card_id, true)
+
+	_drag_ghost = CardWidget.new()
+	_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_ghost.hover_scale = 1.0
+	_drag_ghost.hover_lift_px = 0.0
+	_drag_ghost.z_index = 195
+	add_child(_drag_ghost)
+	var gsize: Vector2 = Vector2(114, 158)
+	_drag_ghost.setup(card_id, def_id, _art_cache, gsize, false, true)
+	_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_ghost.pivot_offset = gsize * 0.5
+	_drag_ghost.set_visual_flags(true, Color(0.34, 0.88, 0.94), false, false)
+
+	_drag_drop_banner.visible = true
+	_update_hand_drag(screen_pos)
+
+
+func _update_hand_drag(screen_pos: Vector2) -> void:
+	if _drag_ghost == null or not is_instance_valid(_drag_ghost):
+		return
+	var gsize: Vector2 = _drag_ghost.size
+	_drag_ghost.position = screen_pos - gsize * 0.5
+	var vx: float = screen_pos.x - _drag_prev_mouse.x
+	_drag_prev_mouse = screen_pos
+	_drag_ghost.rotation_degrees = lerpf(_drag_ghost.rotation_degrees, clampf(vx * 0.45, -14.0, 14.0), 0.35)
+
+	var hand_top: float = _hand_panel.get_global_rect().position.y if _hand_panel != null else (size.y - 190.0)
+	var in_zone: bool = screen_pos.y < (hand_top - 12.0)
+	_drag_in_zone = in_zone
+
+	var title: String = TabletopCatalog.card_title(_dragging_def_id, _dragging_card_id)
+	var cost: int = TabletopCatalog.card_cost(_dragging_def_id)
+	var cost_txt: String = ("（费用 %d 资源）" % cost) if cost >= 0 else ""
+	var entry: Dictionary = _enabled_window_entries().get(_dragging_entry_id, {}) as Dictionary
+	var aoo: bool = _action_provokes_aoo(_dragging_entry_id, entry)
+	var aoo_txt: String = " · ⚠ 将触发借机攻击" if aoo else ""
+
+	var sb: StyleBoxFlat = _drag_drop_banner.get_theme_stylebox("panel") as StyleBoxFlat
+	if in_zone:
+		_drag_ghost.set_visual_flags(true, Color(0.98, 0.82, 0.32), true, false)
+		_drag_ghost.scale = Vector2(1.08, 1.08)
+		_drag_drop_lbl.text = "✦ 松开即可打出《%s》%s%s" % [title, cost_txt, aoo_txt]
+		_drag_drop_lbl.modulate = Color(0.98, 0.90, 0.56)
+		if sb != null:
+			sb.bg_color = Color(0.14, 0.24, 0.16, 0.95)
+			sb.border_color = Color(0.98, 0.82, 0.34, 0.98)
+	else:
+		_drag_ghost.set_visual_flags(true, Color(0.36, 0.84, 0.92), false, false)
+		_drag_ghost.scale = Vector2.ONE
+		_drag_drop_lbl.text = "↑ 向上拖出《%s》至牌桌打出 · 松开回手取消（右键取消）" % title
+		_drag_drop_lbl.modulate = Color(0.82, 0.90, 0.94)
+		if sb != null:
+			sb.bg_color = Color(0.06, 0.11, 0.15, 0.90)
+			sb.border_color = Color(0.36, 0.80, 0.90, 0.90)
+
+
+func _finish_hand_drag(screen_pos: Vector2) -> void:
+	_update_hand_drag(screen_pos)
+	var should_play: bool = _drag_in_zone
+	var pi_id: String = _dragging_pi_id
+	var entry_id: String = _dragging_entry_id
+	_cancel_hand_drag("")
+	if should_play and pi_id != "" and entry_id != "":
+		_execute_window_entry(pi_id, entry_id)
+	else:
+		_set_status("已放回手牌（未打出）", Color(0.72, 0.78, 0.84))
+
+
+func _cancel_hand_drag(status_msg: String = "") -> void:
+	if _dragging_card_id != "" and _hand_fan != null:
+		_hand_fan.set_card_dragging(_dragging_card_id, false)
+	_dragging_card_id = ""
+	_dragging_def_id = ""
+	_dragging_pi_id = ""
+	_dragging_entry_id = ""
+	_drag_in_zone = false
+	if _drag_ghost != null and is_instance_valid(_drag_ghost):
+		_drag_ghost.queue_free()
+	_drag_ghost = null
+	if _drag_drop_banner != null:
+		_drag_drop_banner.visible = false
+	if status_msg != "":
+		_set_status(status_msg, Color(0.72, 0.78, 0.84))
 
 
 func _on_end_turn_pressed() -> void:
 	var pi_id: String = _active_player_window_id()
+	var acts_left: int = 0
+	var invs: Array = _view_state.get("investigators", []) as Array
+	if not invs.is_empty() and invs[0] is Dictionary:
+		acts_left = int((invs[0] as Dictionary).get("actions_remaining", 0))
 	if pi_id != "":
 		var enabled_map: Dictionary = _enabled_window_entries()
-		if enabled_map.has("basic:end_turn"):
-			_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": "basic:end_turn"})
-		else:
-			_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": null})
+		var target_eid: Variant = "basic:end_turn" if enabled_map.has("basic:end_turn") else null
+		var title: String = ("放弃剩余 %d 点行动并结束本回合" % acts_left) if acts_left > 0 else "结束本回合（进入敌军 / 补给 / 神话阶段）"
+		_stage_action_confirmation(
+			"end_turn:" + pi_id,
+			title,
+			"不会触发借机攻击 · 确认后将逐步推进敌军、补给与神话阶段",
+			false,
+			func() -> void:
+				_on_interaction_answer_submitted(pi_id, {"kind": "player_window_choice", "entry_id": target_eid})
+		)
 		return
 	if not _client.has_pending_interaction():
-		_advance_to_next_round(0, false)
+		_stage_action_confirmation(
+			"advance_round",
+			"推进至下一回合",
+			"确认后将推进敌军、补给与神话阶段",
+			false,
+			func() -> void: _advance_to_next_round(0, false)
+		)
 
 
 func _on_interaction_answer_submitted(interaction_id: String, answer_payload: Dictionary) -> void:
@@ -1932,6 +2310,8 @@ func _advance_to_next_round(forfeited_acts: int = 0, auto_advanced: bool = false
 
 
 func _on_card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2) -> void:
+	if _dragging_card_id != "":
+		return
 	if _context_menu != null and _context_menu.is_any_open():
 		return
 	_preview_popup.show_preview(card_id, definition_id, back_face, global_rect, _view_state)
@@ -1957,6 +2337,8 @@ func _on_toggle_rng_mode_pressed() -> void:
 func _on_undo_pressed() -> void:
 	if _client == null or not _client.is_ready():
 		return
+	_cancel_hand_drag("")
+	_clear_staged_action("")
 	# Immediately cancel any active auto-dwell showcase or phase banner so stale tweens never submit!
 	if _interaction_panel != null:
 		_interaction_panel.clear_request()

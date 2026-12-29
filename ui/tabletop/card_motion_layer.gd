@@ -17,6 +17,7 @@ var _prev_loc_clues: Dictionary = {}
 var _has_snapshot: bool = false
 var _active_ghosts: Array[Node] = []
 var _active_tweens: Array[Tween] = []
+var _active_dwell_finishers: Array[Callable] = []
 
 # Context hints supplied by TabletopRoot right before a resolution refresh
 var _pending_activation: Dictionary = {} # {card_id, def_id, caption}
@@ -65,6 +66,7 @@ func record_resolving_card(card_id: String, definition_id: String, caption: Stri
 
 
 func _clear_ghosts() -> void:
+	_active_dwell_finishers.clear()
 	for tw: Tween in _active_tweens:
 		if tw != null and tw.is_valid():
 			tw.kill()
@@ -73,6 +75,22 @@ func _clear_ghosts() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_active_ghosts.clear()
+
+
+## 立即跳过/收尾所有在途的卡牌滞留展示（恢复落点卡显示并清理替身）
+func skip_active_dwells() -> bool:
+	if _active_dwell_finishers.is_empty():
+		return false
+	var list: Array[Callable] = _active_dwell_finishers.duplicate()
+	_active_dwell_finishers.clear()
+	for fn: Callable in list:
+		if fn.is_valid():
+			fn.call()
+	return true
+
+
+func has_active_dwells() -> bool:
+	return not _active_dwell_finishers.is_empty()
 
 
 func capture_before_refresh(
@@ -334,19 +352,19 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 	var stage_caption: String = ""
 	var glow_col: Color = Color(0.42, 0.86, 0.96)
 	if is_event_resolve:
-		dwell_sec = 1.15
+		dwell_sec = 0.95
 		stage_caption = "✨ 结算事件 · %s" % title_zh
 		glow_col = Color(0.98, 0.82, 0.34)
 	elif is_asset_enter:
-		dwell_sec = 0.82
+		dwell_sec = 0.72
 		stage_caption = "🛡 装备入场 · %s" % title_zh
 		glow_col = Color(0.42, 0.88, 0.98)
 	elif is_enemy_spawn:
-		dwell_sec = 0.90
+		dwell_sec = 0.82
 		stage_caption = "☠ 敌人现身 · %s" % title_zh
 		glow_col = Color(0.96, 0.34, 0.30)
 	elif is_enemy_defeat:
-		dwell_sec = 0.80
+		dwell_sec = 0.70
 		stage_caption = "⚔ 已击败 · %s" % title_zh
 		glow_col = Color(0.98, 0.68, 0.28)
 	elif ctype == "enemy" or old_place == "encounter_deck" or new_place == "threat_area":
@@ -364,23 +382,24 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		clampf(from_rect.size.x, 66.0, 154.0),
 		clampf(from_rect.size.y, 88.0, 214.0)
 	)
-	var render_size: Vector2 = Vector2(146, 204) if dwell_sec > 0.0 else to_size
+	# Keep dwelling card compact so it NEVER obscures the central tabletop locations!
+	var render_size: Vector2 = Vector2(114, 160) if dwell_sec > 0.0 else to_size
 
 	var show_back: bool = (old_place == "investigator_deck" and new_place == "investigator_deck")
 	var ghost: CardWidget = CardWidget.new()
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.mouse_filter = Control.MOUSE_FILTER_STOP if dwell_sec > 0.0 else Control.MOUSE_FILTER_IGNORE
 	ghost.hover_scale = 1.0
 	ghost.hover_lift_px = 0.0
 	add_child(ghost)
 	ghost.setup(cid, def_id, _art_cache, render_size, show_back, true)
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.mouse_filter = Control.MOUSE_FILTER_STOP if dwell_sec > 0.0 else Control.MOUSE_FILTER_IGNORE
 	ghost.set_visual_flags(true, glow_col, false, false)
 
 	var caption_pill: PanelContainer = null
 	if stage_caption != "":
-		caption_pill = _make_stage_caption(stage_caption, glow_col)
-		caption_pill.position = Vector2((render_size.x - 210.0) * 0.5, -34.0)
-		caption_pill.custom_minimum_size = Vector2(210.0, 0.0)
+		caption_pill = _make_stage_caption(stage_caption, glow_col, dwell_sec > 0.0)
+		caption_pill.position = Vector2((render_size.x - 190.0) * 0.5, -34.0)
+		caption_pill.custom_minimum_size = Vector2(190.0, 0.0)
 		caption_pill.modulate.a = 0.0
 		ghost.add_child(caption_pill)
 
@@ -427,18 +446,37 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 				(g as Control).modulate.a = 0.98
 		)
 
+	var finish_cb: Callable = func() -> void:
+		if tw != null and tw.is_valid():
+			tw.kill()
+		if dest_ref != null:
+			var d: Object = dest_ref.get_ref()
+			if d is Control and is_instance_valid(d):
+				var ctrl: Control = d as Control
+				ctrl.modulate.a = 1.0
+				ctrl.scale = Vector2.ONE
+		var g: Object = ghost_ref.get_ref()
+		if g is Node and is_instance_valid(g):
+			_active_ghosts.erase(g)
+			(g as Node).queue_free()
+
 	if dwell_sec > 0.0:
-		# 3-Phase Dramatic Resolution Choreography: Fly to Stage -> Dwell -> Glide to Destination!
+		_active_dwell_finishers.append(finish_cb)
+		ghost.tooltip_text = "点击立即跳过滞留展示"
+		ghost.card_clicked.connect(func(_c: String, _d: String) -> void:
+			_active_dwell_finishers.erase(finish_cb)
+			finish_cb.call()
+		)
+		# 3-Phase Non-Blocking Side-Lane Showcase: Glide to Right-Edge Lane -> Dwell -> Glide to Destination!
 		var vp: Vector2 = get_viewport_rect().size
-		var stage_center: Vector2 = Vector2(vp.x * 0.50, vp.y * 0.37)
+		var stage_center: Vector2 = Vector2(vp.x - 118.0, clampf(vp.y * 0.34, 175.0, 290.0))
 		if is_enemy_defeat:
-			stage_center = start_center - Vector2(0.0, 26.0)
+			stage_center = start_center - Vector2(0.0, 20.0)
 		elif modal_open:
-			# Keep clear of center modal while still highly visible on the left side!
-			stage_center = Vector2(clampf(vp.x * 0.24, 170.0, 360.0), vp.y * 0.42)
-		var stage_scale: Vector2 = Vector2(1.06, 1.06) if not is_enemy_defeat else Vector2(0.92, 0.92)
-		var enter_dur: float = 0.30 if is_enemy_defeat else 0.48
-		var exit_dur: float = 0.56
+			stage_center = Vector2(vp.x - 108.0, clampf(vp.y * 0.44, 210.0, 360.0))
+		var stage_scale: Vector2 = Vector2(1.0, 1.0) if not is_enemy_defeat else Vector2(0.90, 0.90)
+		var enter_dur: float = 0.26 if is_enemy_defeat else 0.40
+		var exit_dur: float = 0.44
 
 		# Phase 1: Glide to Showcase Stage
 		var mid1: Vector2 = (start_center + stage_center) * 0.5 - Vector2(0.0, 36.0)
@@ -513,6 +551,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		, 0.0, 1.0, duration)
 
 	tw.tween_callback(func() -> void:
+		_active_dwell_finishers.erase(finish_cb)
 		if dest_ref != null:
 			var d: Object = dest_ref.get_ref()
 			if d is Control and is_instance_valid(d):
@@ -529,42 +568,38 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 	)
 
 
-## 原地触发能力 / 反应结算时的短时放大滞留演出（无需位移即可清晰看到哪张卡正在结算）
+## 原地触发能力 / 反应结算时的侧边短时展示（不遮挡棋盘中心，点击即可提前结束）
 func _spawn_inplace_activation_dwell(
 	card_id: String,
 	def_id: String,
 	caption: String,
 	src_rect: Rect2,
-	modal_open: bool
+	_modal_open: bool
 ) -> void:
 	if def_id == "":
 		return
 	var is_land: bool = TabletopCatalog.is_landscape(def_id)
-	var render_size: Vector2 = Vector2(196, 138) if is_land else Vector2(138, 192)
+	var render_size: Vector2 = Vector2(162, 114) if is_land else Vector2(114, 160)
 	var ghost: CardWidget = CardWidget.new()
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.mouse_filter = Control.MOUSE_FILTER_STOP
 	ghost.hover_scale = 1.0
 	ghost.hover_lift_px = 0.0
 	add_child(ghost)
 	ghost.setup(card_id, def_id, _art_cache, render_size, false, true)
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.mouse_filter = Control.MOUSE_FILTER_STOP
+	ghost.tooltip_text = "点击立即跳过滞留展示"
 	var glow_col: Color = Color(0.98, 0.80, 0.32)
 	ghost.set_visual_flags(true, glow_col, false, false)
 
 	var cap_txt: String = caption if caption != "" else ("⚡ 触发结算 · %s" % TabletopCatalog.card_title(def_id, card_id))
-	var cap_pill: PanelContainer = _make_stage_caption(cap_txt, glow_col)
-	cap_pill.position = Vector2((render_size.x - 220.0) * 0.5, -34.0)
-	cap_pill.custom_minimum_size = Vector2(220.0, 0.0)
+	var cap_pill: PanelContainer = _make_stage_caption(cap_txt, glow_col, true)
+	cap_pill.position = Vector2((render_size.x - 194.0) * 0.5, -34.0)
+	cap_pill.custom_minimum_size = Vector2(194.0, 0.0)
 	ghost.add_child(cap_pill)
 
 	var vp: Vector2 = get_viewport_rect().size
-	var start_c: Vector2 = src_rect.get_center() if src_rect.size.x > 4.0 else vp * 0.5
-	var stage_c: Vector2 = Vector2(
-		clampf(start_c.x, render_size.x * 0.6 + 20.0, vp.x - render_size.x * 0.6 - 20.0),
-		clampf(start_c.y - 120.0, 120.0, vp.y * 0.55)
-	)
-	if modal_open:
-		stage_c = Vector2(clampf(vp.x * 0.22, 160.0, 340.0), vp.y * 0.44)
+	var start_c: Vector2 = src_rect.get_center() if src_rect.size.x > 4.0 else Vector2(vp.x - 118.0, 260.0)
+	var stage_c: Vector2 = Vector2(vp.x - 118.0, clampf(vp.y * 0.34, 175.0, 290.0))
 
 	ghost.pivot_offset = render_size * 0.5
 	ghost.position = start_c - render_size * 0.5
@@ -575,6 +610,19 @@ func _spawn_inplace_activation_dwell(
 
 	var tw: Tween = ghost.create_tween()
 	_active_tweens.append(tw)
+	var finish_cb: Callable = func() -> void:
+		if tw != null and tw.is_valid():
+			tw.kill()
+		var g: Object = ghost_ref.get_ref()
+		if g is Node and is_instance_valid(g):
+			_active_ghosts.erase(g)
+			(g as Node).queue_free()
+	_active_dwell_finishers.append(finish_cb)
+	ghost.card_clicked.connect(func(_c: String, _d: String) -> void:
+		_active_dwell_finishers.erase(finish_cb)
+		finish_cb.call()
+	)
+
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
 		if not (g is Control) or not is_instance_valid(g):
@@ -584,15 +632,15 @@ func _spawn_inplace_activation_dwell(
 		gc.position = start_c.lerp(stage_c, e) - render_size * 0.5
 		gc.scale = Vector2(0.55, 0.55).lerp(Vector2.ONE, e)
 		gc.modulate.a = clampf(e * 1.6, 0.0, 1.0)
-	, 0.0, 1.0, 0.36)
+	, 0.0, 1.0, 0.32)
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
 		if not (g is Control) or not is_instance_valid(g):
 			return
 		var gc: Control = g as Control
-		var s: float = 1.0 + 0.028 * sin(t * PI)
+		var s: float = 1.0 + 0.024 * sin(t * PI)
 		gc.scale = Vector2(s, s)
-	, 0.0, 1.0, 1.05)
+	, 0.0, 1.0, 0.85)
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
 		if not (g is Control) or not is_instance_valid(g):
@@ -602,8 +650,9 @@ func _spawn_inplace_activation_dwell(
 		gc.position = stage_c.lerp(start_c, e) - render_size * 0.5
 		gc.scale = Vector2.ONE.lerp(Vector2(0.68, 0.68), e)
 		gc.modulate.a = clampf(1.0 - e, 0.0, 1.0)
-	, 0.0, 1.0, 0.36)
+	, 0.0, 1.0, 0.30)
 	tw.tween_callback(func() -> void:
+		_active_dwell_finishers.erase(finish_cb)
 		var g: Object = ghost_ref.get_ref()
 		if g is Node and is_instance_valid(g):
 			_active_ghosts.erase(g)
@@ -611,7 +660,7 @@ func _spawn_inplace_activation_dwell(
 	)
 
 
-func _make_stage_caption(txt: String, col: Color) -> PanelContainer:
+func _make_stage_caption(txt: String, col: Color, show_skip_hint: bool = false) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st: StyleBoxFlat = StyleBoxFlat.new()
@@ -628,9 +677,9 @@ func _make_stage_caption(txt: String, col: Color) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", st)
 	var l: Label = Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.text = txt
+	l.text = (txt + " · 点击跳过") if show_skip_hint else txt
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", 11)
 	l.modulate = col.lightened(0.28)
 	p.add_child(l)
 	return p

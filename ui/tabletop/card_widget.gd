@@ -5,6 +5,7 @@ extends Control
 ## 角落标记徽章（线索/毁灭/弹药/伤害/恐惧/选中）、中文底栏与直操快捷按钮。
 
 signal card_clicked(card_id: String, definition_id: String)
+signal card_drag_started(card_id: String, definition_id: String, screen_pos: Vector2)
 signal card_right_clicked(card_id: String, definition_id: String)
 signal card_right_clicked_at(card_id: String, definition_id: String, back_face: bool, screen_pos: Vector2)
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
@@ -21,6 +22,11 @@ var glow_color: Color = Color(0.95, 0.78, 0.34)
 var hover_lift_px: float = 0.0
 var hover_scale: float = 1.0
 var show_zh_ribbon: bool = true
+var drag_enabled: bool = false
+
+var _left_pressed: bool = false
+var _left_press_pos: Vector2 = Vector2.ZERO
+var _drag_started: bool = false
 
 var _art_cache: CardArtCache = null
 var _shadow_panel: Panel
@@ -71,12 +77,31 @@ func _process(delta: float) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			card_clicked.emit(card_id, definition_id)
-			accept_event()
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_left_pressed = true
+				_left_press_pos = get_viewport().get_mouse_position()
+				_drag_started = false
+				accept_event()
+			else:
+				if _left_pressed:
+					_left_pressed = false
+					if not _drag_started:
+						card_clicked.emit(card_id, definition_id)
+					_drag_started = false
+					accept_event()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+			_left_pressed = false
+			_drag_started = false
 			card_right_clicked.emit(card_id, definition_id)
 			card_right_clicked_at.emit(card_id, definition_id, back_face, get_viewport().get_mouse_position())
+			accept_event()
+	elif event is InputEventMouseMotion and _left_pressed and drag_enabled and not _drag_started:
+		var mpos: Vector2 = get_viewport().get_mouse_position()
+		if mpos.distance_to(_left_press_pos) >= 10.0:
+			_drag_started = true
+			_left_pressed = false
+			card_drag_started.emit(card_id, definition_id, mpos)
 			accept_event()
 
 

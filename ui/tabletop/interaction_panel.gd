@@ -43,11 +43,19 @@ var _auto_dwell_bar: ProgressBar = null
 var _auto_dwell_hint: Label = null
 var _auto_dwell_hover_paused: bool = false
 var _auto_dwell_hover_enabled: bool = true
+var _auto_dwell_pause_target: Control = null
 var _auto_dwell_open_mouse: Vector2 = Vector2.ZERO
 var _auto_dwell_mouse_moved: bool = false
 var _auto_dwell_tween: Tween = null
 var _auto_dwell_seq: int = 0
 var _default_panel_style: StyleBoxFlat = null
+
+# 2-step armed option confirmation state (zero accidental 1-click triggers!)
+var _armed_option_key: String = ""
+var _armed_option_payload: Dictionary = {}
+var _armed_option_label: String = ""
+var _armed_option_buttons: Dictionary = {}
+var _armed_confirm_btn: Button = null
 
 # pick_entities state
 var _selected_entities: Array[String] = []
@@ -74,34 +82,35 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _current_request.is_empty():
 		return
-	# Optional keyboard skip (Space/Enter) only if player explicitly presses a key during auto-dwell
+	# Keyboard early-skip (Space/Enter/Esc) during any auto-dwell showcase or phase banner
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and kev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if kev.pressed and not kev.echo and kev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
 			if _auto_dwell_total > 0.0 and not _auto_dwell_finishing:
-				_finish_auto_dwell()
+				_finish_auto_dwell(true)
 				get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
 	if _auto_dwell_total > 0.0 and not _current_request.is_empty() and not _auto_dwell_finishing:
 		var hovered: bool = false
-		if _auto_dwell_hover_enabled:
+		# Only pause when explicitly hovering the card art itself — NEVER freeze when moving mouse to "立即继续"!
+		if _auto_dwell_hover_enabled and _auto_dwell_pause_target != null and is_instance_valid(_auto_dwell_pause_target):
 			var mpos: Vector2 = get_viewport().get_mouse_position()
 			if not _auto_dwell_mouse_moved and mpos.distance_to(_auto_dwell_open_mouse) > 14.0:
 				_auto_dwell_mouse_moved = true
-			hovered = _auto_dwell_mouse_moved and _modal_panel != null and _modal_panel.get_global_rect().has_point(mpos)
+			hovered = _auto_dwell_mouse_moved and _auto_dwell_pause_target.get_global_rect().has_point(mpos)
 		if hovered != _auto_dwell_hover_paused:
 			_auto_dwell_hover_paused = hovered
 			if _auto_dwell_hint != null:
-				_auto_dwell_hint.text = "已暂留阅读 · 移开鼠标后继续自动结算" if hovered else "展示滞留中 · 即将自动继续（移动鼠标悬停可暂留）"
+				_auto_dwell_hint.text = "悬停卡图暂留中 · 移开继续或点右侧按钮提前结束" if hovered else "展示中 · 即将自动继续（悬停卡图可暂留，点右侧立即继续）"
 				_auto_dwell_hint.modulate = Color(0.96, 0.84, 0.44) if hovered else Color(0.70, 0.78, 0.86)
 		if not _auto_dwell_hover_paused:
 			_auto_dwell_left = maxf(0.0, _auto_dwell_left - delta)
 			if _auto_dwell_bar != null:
 				_auto_dwell_bar.value = (_auto_dwell_left / _auto_dwell_total) * 100.0
 			if _auto_dwell_left <= 0.0:
-				_finish_auto_dwell()
+				_finish_auto_dwell(false)
 		return
 	if _deadline_total_sec <= 0.0 or _current_request.is_empty():
 		return
@@ -125,14 +134,20 @@ func _kill_auto_dwell() -> void:
 	_auto_dwell_finishing = false
 	_auto_dwell_hover_paused = false
 	_auto_dwell_hover_enabled = true
+	_auto_dwell_pause_target = null
 	_auto_dwell_mouse_moved = false
 	_auto_dwell_bar = null
 	_auto_dwell_hint = null
+	_armed_option_key = ""
+	_armed_option_payload = {}
+	_armed_option_label = ""
+	_armed_option_buttons.clear()
+	_armed_confirm_btn = null
 	if _modal_panel != null:
 		_modal_panel.modulate.a = 1.0
 
 
-func _finish_auto_dwell() -> void:
+func _finish_auto_dwell(instant: bool = false) -> void:
 	if _auto_dwell_finishing or _auto_dwell_option_id == "":
 		return
 	_auto_dwell_finishing = true
@@ -144,8 +159,9 @@ func _finish_auto_dwell() -> void:
 		auto_dwell_showcased.emit(cid)
 	if _auto_dwell_tween != null and _auto_dwell_tween.is_valid():
 		_auto_dwell_tween.kill()
+	var fade_dur: float = 0.06 if instant else 0.18
 	_auto_dwell_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_auto_dwell_tween.tween_property(_modal_panel, "modulate:a", 0.0, 0.22)
+	_auto_dwell_tween.tween_property(_modal_panel, "modulate:a", 0.0, fade_dur)
 	_auto_dwell_tween.tween_callback(func() -> void:
 		if seq != _auto_dwell_seq:
 			return
@@ -165,7 +181,8 @@ func _finish_auto_dwell() -> void:
 func is_blocking_modal_visible() -> bool:
 	if not visible or _current_request.is_empty():
 		return false
-	return not str(_current_request.get("prompt", "")).begins_with("phase_banner:")
+	var p: String = str(_current_request.get("prompt", ""))
+	return not (p.begins_with("phase_banner:") or p.begins_with("encounter_reveal:") or p == "chaos_token_reveal")
 
 
 func bind_art_cache(cache: CardArtCache) -> void:
@@ -247,10 +264,11 @@ func render_request(request: Dictionary, view_state: Dictionary) -> void:
 	visible = true
 	var is_phase_banner: bool = prompt.begins_with("phase_banner:")
 	var is_auto_showcase: bool = (prompt == "chaos_token_reveal" or prompt.begins_with("encounter_reveal:"))
-	var is_compact_top: bool = (is_phase_banner or prompt == "commit_cards" or kind == "response_window")
+	# Mount auto-showcases & phase banners in the compact top stage WITHOUT darkening/blocking the central board!
+	var is_compact_top: bool = (is_phase_banner or is_auto_showcase or prompt == "commit_cards" or kind == "response_window")
 	_mount_modal(is_compact_top)
 	_backdrop.visible = not is_compact_top
-	_backdrop.color = Color(0.02, 0.03, 0.05, 0.42) if is_auto_showcase else Color(0.02, 0.03, 0.05, 0.72)
+	_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE if is_compact_top else Control.MOUSE_FILTER_STOP
 
 	# Deadline setup
@@ -447,10 +465,13 @@ func _build_difficulty_cover(payload: Dictionary) -> void:
 		card_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		card_btn.custom_minimum_size = Vector2(460, 62)
 		card_btn.disabled = not enabled
-		card_btn.pressed.connect(func() -> void:
-			_emit_answer({"kind": "picked_option", "option_id": oid})
-		)
+		_register_armed_option(card_btn, oid, title, {"kind": "picked_option", "option_id": oid})
 		opts_col.add_child(card_btn)
+
+	_add_armed_confirm_footer("✓ 确认难度并开始调查")
+	# Pre-select Standard as highlighted default (still requires clicking Confirm!)
+	if _armed_option_buttons.has("standard"):
+		_arm_option("standard", "普通 (Standard)  ★ 推荐", {"kind": "picked_option", "option_id": "standard"})
 
 
 # =============================================================================
@@ -525,7 +546,7 @@ func _build_phase_banner(prompt: String) -> void:
 	ribbon_style.content_margin_top = 10
 	ribbon_style.content_margin_bottom = 10
 	_modal_panel.add_theme_stylebox_override("panel", ribbon_style)
-	_modal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_modal_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_modal_panel.custom_minimum_size = Vector2(560, 0)
 
 	var top_row: HBoxContainer = HBoxContainer.new()
@@ -572,7 +593,7 @@ func _build_phase_banner(prompt: String) -> void:
 	var enter_tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	enter_tw.tween_property(_modal_panel, "modulate:a", 1.0, 0.20)
 
-	_build_auto_dwell_footer(dwell_sec, "continue", "", accent, false)
+	_build_auto_dwell_footer(dwell_sec, "continue", "", accent, false, null, "跳过 ⏭")
 
 
 func _count_in_play_enemies() -> int:
@@ -610,7 +631,7 @@ func _current_agenda_doom_pair() -> Vector2i:
 # =============================================================================
 
 func _build_encounter_reveal_modal(card_id: String) -> void:
-	_modal_panel.custom_minimum_size = Vector2(740, 0)
+	_modal_panel.custom_minimum_size = Vector2(620, 0)
 	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
 	var cinfo: Dictionary = cards_dict.get(card_id, {}) as Dictionary
 	var def_id: String = str(cinfo.get("definition_id", ""))
@@ -657,16 +678,10 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "%s  ·  %s" % [title, type_lbl]
-	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.add_theme_font_size_override("font_size", 18)
 	title_lbl.modulate = Color(0.98, 0.94, 0.86)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title_lbl)
-
-	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "正在展示抽到的卡牌，滞留结束后自动结算其显现或生成效果。"
-	sub_lbl.add_theme_font_size_override("font_size", 13)
-	sub_lbl.modulate = Color(0.76, 0.80, 0.86)
-	_modal_vbox.add_child(sub_lbl)
 
 	_deadline_bar = ProgressBar.new()
 	_deadline_bar.visible = false
@@ -676,31 +691,31 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	_modal_vbox.add_child(_error_label)
 
 	var split: HBoxContainer = HBoxContainer.new()
-	split.add_theme_constant_override("separation", 20)
+	split.add_theme_constant_override("separation", 16)
 	_modal_vbox.add_child(split)
 
 	var cw: CardWidget = CardWidget.new()
 	cw.hover_scale = 1.03
 	split.add_child(cw)
-	cw.setup(card_id, def_id, _art_cache, Vector2(214, 298), false, false)
+	cw.setup(card_id, def_id, _art_cache, Vector2(146, 204), false, false)
 	cw.set_visual_flags(true, accent_col, false, false)
 	_wire_card_hover(cw)
-	cw.pivot_offset = Vector2(107, 149)
-	cw.scale = Vector2(0.76, 0.76)
+	cw.pivot_offset = Vector2(73, 102)
+	cw.scale = Vector2(0.80, 0.80)
 	cw.modulate.a = 0.0
 	var pop_tw: Tween = cw.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	pop_tw.tween_property(cw, "scale", Vector2.ONE, 0.44)
-	pop_tw.tween_property(cw, "modulate:a", 1.0, 0.34)
+	pop_tw.tween_property(cw, "scale", Vector2.ONE, 0.36)
+	pop_tw.tween_property(cw, "modulate:a", 1.0, 0.28)
 
 	var info_col: VBoxContainer = VBoxContainer.new()
 	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_col.add_theme_constant_override("separation", 8)
+	info_col.add_theme_constant_override("separation", 6)
 	split.add_child(info_col)
 
 	if en_title != "":
 		var en_lbl: Label = Label.new()
 		en_lbl.text = en_title
-		en_lbl.add_theme_font_size_override("font_size", 12)
+		en_lbl.add_theme_font_size_override("font_size", 11)
 		en_lbl.modulate = Color(0.62, 0.66, 0.74)
 		info_col.add_child(en_lbl)
 
@@ -711,10 +726,10 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	bps.border_color = Color(0.28, 0.30, 0.38, 0.82)
 	bps.set_border_width_all(1)
 	bps.set_corner_radius_all(8)
-	bps.content_margin_left = 14
-	bps.content_margin_right = 14
-	bps.content_margin_top = 12
-	bps.content_margin_bottom = 12
+	bps.content_margin_left = 12
+	bps.content_margin_right = 12
+	bps.content_margin_top = 8
+	bps.content_margin_bottom = 8
 	body_panel.add_theme_stylebox_override("panel", bps)
 	info_col.add_child(body_panel)
 
@@ -722,23 +737,23 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	body_rt.bbcode_enabled = true
 	body_rt.fit_content = true
 	body_rt.scroll_active = true
-	body_rt.custom_minimum_size = Vector2(400, 190)
-	body_rt.add_theme_font_size_override("normal_font_size", 14)
+	body_rt.custom_minimum_size = Vector2(360, 128)
+	body_rt.add_theme_font_size_override("normal_font_size", 13)
 	body_rt.add_theme_color_override("default_color", Color(0.92, 0.91, 0.86))
 	var full_text: String = TabletopCatalog.card_text(def_id, false)
 	body_rt.text = full_text if full_text != "" else "（准备结算卡牌效果）"
 	body_panel.add_child(body_rt)
 
-	# Auto-dwell footer (NO click button required! Hovering card/panel pauses to let player read freely)
-	_build_auto_dwell_footer(2.55, "resolve", card_id, accent_col)
+	# Auto-dwell footer with ALWAYS-clickable early-skip button; hover-pause limited ONLY to the CardWidget!
+	_build_auto_dwell_footer(2.35, "resolve", card_id, accent_col, true, cw, "⏭ 立即继续")
 
 
 # =============================================================================
-# Case A3: Chaos Token Reveal Dramatic Stage (with arkham_icon3.ttf Vector Coin!)
+# Case A3: Chaos Token Reveal Dramatic Stage (Compact Non-Blocking + Early Skip!)
 # =============================================================================
 
 func _build_chaos_reveal_modal() -> void:
-	_modal_panel.custom_minimum_size = Vector2(700, 0)
+	_modal_panel.custom_minimum_size = Vector2(580, 0)
 	var rem: Dictionary = _current_view.get("remembered", {}) as Dictionary
 	var raw_json: String = str(rem.get("last_chaos_reveal", ""))
 	var info: Dictionary = {}
@@ -789,13 +804,13 @@ func _build_chaos_reveal_modal() -> void:
 
 	var coin_tex: Texture2D = TabletopAssets.chaos_token(tok_str)
 	var coin: PanelContainer = PanelContainer.new()
-	coin.custom_minimum_size = Vector2(128, 128)
+	coin.custom_minimum_size = Vector2(96, 96)
 	var cs: StyleBoxFlat = StyleBoxFlat.new()
 	cs.bg_color = Color(0.04, 0.05, 0.07, 0.72) if coin_tex != null else tok_bg
 	cs.border_color = tok_border
 	cs.set_border_width_all(3 if coin_tex != null else 4)
-	cs.set_corner_radius_all(64)
-	cs.shadow_size = 20
+	cs.set_corner_radius_all(48)
+	cs.shadow_size = 16
 	cs.shadow_color = Color(tok_border.r, tok_border.g, tok_border.b, 0.52)
 	cs.content_margin_left = 4 if coin_tex != null else 0
 	cs.content_margin_right = 4 if coin_tex != null else 0
@@ -805,7 +820,7 @@ func _build_chaos_reveal_modal() -> void:
 	coin_col.add_child(coin)
 
 	if coin_tex != null:
-		var coin_img: TextureRect = TabletopAssets.make_icon_rect(coin_tex, Vector2(118, 118))
+		var coin_img: TextureRect = TabletopAssets.make_icon_rect(coin_tex, Vector2(88, 88))
 		coin_img.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		coin_img.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		coin.add_child(coin_img)
@@ -820,13 +835,13 @@ func _build_chaos_reveal_modal() -> void:
 			var f: Font = ArkhamIcons.icon_font()
 			if f != null:
 				coin_lbl.add_theme_font_override("font", f)
-			coin_lbl.add_theme_font_size_override("font_size", 62)
+			coin_lbl.add_theme_font_size_override("font_size", 46)
 		else:
-			coin_lbl.add_theme_font_size_override("font_size", 44)
+			coin_lbl.add_theme_font_size_override("font_size", 34)
 		coin_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.92))
 		coin.add_child(coin_lbl)
 
-	coin.pivot_offset = Vector2(64, 64)
+	coin.pivot_offset = Vector2(48, 48)
 	coin.scale = Vector2(0.38, 0.38)
 	coin.rotation_degrees = -22.0
 	var coin_tw: Tween = coin.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -933,8 +948,8 @@ func _build_chaos_reveal_modal() -> void:
 		verdict_rt.text = "[center][color=#ff8a80][b]✘ 检定失败（差 %d 点）[/b][/color][/center]" % fail_by
 	verdict_p.add_child(verdict_rt)
 
-	# Auto-dwell footer (NO click button required! Coin & verdict linger clearly then auto-continue)
-	_build_auto_dwell_footer(2.35, "continue", "", Color(0.46, 0.90, 0.64) if success else Color(0.94, 0.48, 0.42))
+	# Auto-dwell footer with ALWAYS-clickable early-skip button!
+	_build_auto_dwell_footer(2.15, "continue", "", Color(0.46, 0.90, 0.64) if success else Color(0.94, 0.48, 0.42), false, null, "⏭ 立即继续")
 
 
 func _build_auto_dwell_footer(
@@ -942,7 +957,9 @@ func _build_auto_dwell_footer(
 	option_id: String,
 	showcased_card_id: String,
 	accent: Color,
-	allow_hover_pause: bool = true
+	allow_hover_pause: bool = true,
+	pause_target: Control = null,
+	skip_label: String = "⏭ 立即继续"
 ) -> void:
 	_auto_dwell_total = duration_sec
 	_auto_dwell_left = duration_sec
@@ -950,16 +967,24 @@ func _build_auto_dwell_footer(
 	_auto_dwell_card_id = showcased_card_id
 	_auto_dwell_finishing = false
 	_auto_dwell_hover_paused = false
-	_auto_dwell_hover_enabled = allow_hover_pause
+	_auto_dwell_hover_enabled = allow_hover_pause and pause_target != null
+	_auto_dwell_pause_target = pause_target
 	_auto_dwell_open_mouse = get_viewport().get_mouse_position()
 	_auto_dwell_mouse_moved = false
 
-	var dwell_v: VBoxContainer = VBoxContainer.new()
-	dwell_v.add_theme_constant_override("separation", 5)
-	_modal_vbox.add_child(dwell_v)
+	var dwell_row: HBoxContainer = HBoxContainer.new()
+	dwell_row.add_theme_constant_override("separation", 10)
+	dwell_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_modal_vbox.add_child(dwell_row)
+
+	var left_v: VBoxContainer = VBoxContainer.new()
+	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_v.add_theme_constant_override("separation", 4)
+	dwell_row.add_child(left_v)
 
 	_auto_dwell_bar = ProgressBar.new()
-	_auto_dwell_bar.custom_minimum_size = Vector2(0, 5 if not allow_hover_pause else 6)
+	_auto_dwell_bar.custom_minimum_size = Vector2(0, 6)
 	_auto_dwell_bar.show_percentage = false
 	_auto_dwell_bar.value = 100.0
 	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -970,17 +995,23 @@ func _build_auto_dwell_footer(
 	fg_sb.set_corner_radius_all(3)
 	_auto_dwell_bar.add_theme_stylebox_override("background", bg_sb)
 	_auto_dwell_bar.add_theme_stylebox_override("fill", fg_sb)
-	dwell_v.add_child(_auto_dwell_bar)
+	left_v.add_child(_auto_dwell_bar)
 
-	if allow_hover_pause:
+	if _auto_dwell_hover_enabled:
 		_auto_dwell_hint = Label.new()
-		_auto_dwell_hint.text = "展示滞留中 · 即将自动继续（移动鼠标悬停可暂留）"
-		_auto_dwell_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_auto_dwell_hint.text = "展示中 · 即将自动继续（悬停卡图可暂留，点右侧立即继续）"
 		_auto_dwell_hint.add_theme_font_size_override("font_size", 11)
 		_auto_dwell_hint.modulate = Color(0.70, 0.78, 0.86)
-		dwell_v.add_child(_auto_dwell_hint)
+		left_v.add_child(_auto_dwell_hint)
 	else:
 		_auto_dwell_hint = null
+
+	var skip_btn: Button = _styled_button(skip_label, Color(0.18, 0.24, 0.30), accent)
+	skip_btn.add_theme_font_size_override("font_size", 12)
+	skip_btn.custom_minimum_size = Vector2(96, 28)
+	skip_btn.tooltip_text = "立即结束滞留展示并继续（Space / Enter / Esc）"
+	skip_btn.pressed.connect(func() -> void: _finish_auto_dwell(true))
+	dwell_row.add_child(skip_btn)
 
 
 func _test_kind_zh(kind_s: String) -> String:
@@ -1409,27 +1440,22 @@ func _build_response_banner(payload: Dictionary) -> void:
 			_wire_card_hover(cw)
 
 		var title: String = TabletopCatalog.ability_label(ab_id, cid, _current_view, str(entry.get("label", eid)))
-		var btn: Button = _styled_button("⚡ 发动\n%s" % title, Color(0.48, 0.36, 0.12), Color(0.96, 0.80, 0.34))
+		var btn: Button = _styled_button("⚡ 选择发动\n%s" % title, Color(0.48, 0.36, 0.12), Color(0.96, 0.80, 0.34))
 		btn.disabled = not enabled
 		btn.custom_minimum_size = Vector2(214, 66)
 		btn.clip_text = true
 		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		btn.tooltip_text = title
-		btn.pressed.connect(func() -> void:
-			_emit_answer({"kind": "response_window_choice", "entry_id": eid})
-		)
+		btn.tooltip_text = title + "\n（点击选中，再点击或按下方确认按钮执行）"
+		_register_armed_option(btn, "rw:" + eid, "发动：" + title, {"kind": "response_window_choice", "entry_id": eid})
 		item_box.add_child(btn)
 
 	if bool(payload.get("can_pass", true)):
-		var footer: HBoxContainer = HBoxContainer.new()
-		footer.alignment = BoxContainer.ALIGNMENT_CENTER
-		_modal_vbox.add_child(footer)
 		var pass_btn: Button = _styled_button("放弃响应（Pass）", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
-		pass_btn.custom_minimum_size = Vector2(180, 34)
-		pass_btn.pressed.connect(func() -> void:
-			_emit_answer({"kind": "response_window_choice", "entry_id": null})
-		)
-		footer.add_child(pass_btn)
+		pass_btn.custom_minimum_size = Vector2(180, 36)
+		_register_armed_option(pass_btn, "rw:__pass__", "放弃响应（Pass）", {"kind": "response_window_choice", "entry_id": null})
+		row.add_child(pass_btn)
+
+	_add_armed_confirm_footer("✓ 确认执行所选响应")
 
 
 # =============================================================================
@@ -1438,7 +1464,7 @@ func _build_response_banner(payload: Dictionary) -> void:
 
 func _build_story_option_modal(prompt: String, payload: Dictionary) -> void:
 	_modal_panel.custom_minimum_size = Vector2(720, 0)
-	_build_header_strip("剧情抉择", TabletopCatalog.prompt_label(prompt), "请根据当前局势做出决定：")
+	_build_header_strip("剧情抉择", TabletopCatalog.prompt_label(prompt), "先点击选中方案，再点击下方确认按钮（或双击所选方案）执行：")
 
 	var split: HBoxContainer = HBoxContainer.new()
 	split.add_theme_constant_override("separation", 18)
@@ -1483,17 +1509,15 @@ func _build_story_option_modal(prompt: String, payload: Dictionary) -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(340, 48)
 		btn.disabled = not enabled
-		btn.pressed.connect(func() -> void:
-			_emit_answer({"kind": "picked_option", "option_id": oid})
-		)
+		_register_armed_option(btn, "opt:" + oid, label, {"kind": "picked_option", "option_id": oid})
 		opts_col.add_child(btn)
 
 	if bool(payload.get("optional", false)):
 		var skip_btn: Button = _styled_button("跳过（不选择）", Color(0.18, 0.20, 0.26), Color(0.46, 0.50, 0.60))
-		skip_btn.pressed.connect(func() -> void:
-			_emit_answer({"kind": "picked_option", "option_id": null})
-		)
+		_register_armed_option(skip_btn, "opt:__skip__", "跳过（不选择）", {"kind": "picked_option", "option_id": null})
 		opts_col.add_child(skip_btn)
+
+	_add_armed_confirm_footer("✓ 确认该抉择")
 
 
 # =============================================================================
@@ -1564,7 +1588,7 @@ func _build_generic_pick_entities(prompt: String, payload: Dictionary) -> void:
 
 
 func _build_generic_window_modal(prompt: String, payload: Dictionary, is_response: bool) -> void:
-	_build_header_strip("快速窗口", TabletopCatalog.prompt_label(prompt), "选择要发动的能力或结束窗口：")
+	_build_header_strip("快速窗口", TabletopCatalog.prompt_label(prompt), "先点击选择能力，再确认执行：")
 	var ans_kind: String = "response_window_choice" if is_response else "player_window_choice"
 	var entries: Array = payload.get("entries", []) as Array
 	for item_var: Variant in entries:
@@ -1580,12 +1604,59 @@ func _build_generic_window_modal(prompt: String, payload: Dictionary, is_respons
 		)
 		var btn: Button = _styled_button(title, Color(0.16, 0.22, 0.30), Color(0.56, 0.72, 0.88))
 		btn.disabled = not bool(entry.get("enabled", true))
-		btn.pressed.connect(func() -> void: _emit_answer({"kind": ans_kind, "entry_id": eid}))
+		_register_armed_option(btn, "gw:" + eid, title, {"kind": ans_kind, "entry_id": eid})
 		_modal_vbox.add_child(btn)
 	if bool(payload.get("can_pass", true)):
 		var pass_btn: Button = _styled_button("结束窗口（Pass）", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
-		pass_btn.pressed.connect(func() -> void: _emit_answer({"kind": ans_kind, "entry_id": null}))
+		_register_armed_option(pass_btn, "gw:__pass__", "结束窗口（Pass）", {"kind": ans_kind, "entry_id": null})
 		_modal_vbox.add_child(pass_btn)
+	_add_armed_confirm_footer("✓ 确认执行")
+
+
+func _register_armed_option(btn: Button, key: String, label: String, answer_payload: Dictionary) -> void:
+	_armed_option_buttons[key] = btn
+	btn.pressed.connect(func() -> void:
+		if _armed_option_key == key:
+			_emit_answer(answer_payload)
+		else:
+			_arm_option(key, label, answer_payload)
+	)
+
+
+func _arm_option(key: String, label: String, answer_payload: Dictionary) -> void:
+	_armed_option_key = key
+	_armed_option_label = label
+	_armed_option_payload = answer_payload.duplicate(true)
+	for k: Variant in _armed_option_buttons.keys():
+		var b: Button = _armed_option_buttons[k] as Button
+		if b == null or not is_instance_valid(b):
+			continue
+		var is_sel: bool = str(k) == key
+		var sb: StyleBoxFlat = b.get_theme_stylebox("normal") as StyleBoxFlat
+		if sb != null:
+			sb.set_border_width_all(3 if is_sel else 1)
+			sb.border_color = Color(0.98, 0.86, 0.34) if is_sel else Color(0.48, 0.52, 0.62)
+	if _armed_confirm_btn != null and is_instance_valid(_armed_confirm_btn):
+		_armed_confirm_btn.disabled = false
+		var short_lbl: String = label.split("\n")[0]
+		if short_lbl.length() > 26:
+			short_lbl = short_lbl.substr(0, 25) + "…"
+		_armed_confirm_btn.text = "✓ 确认：%s" % short_lbl
+
+
+func _add_armed_confirm_footer(default_txt: String) -> void:
+	var footer: HBoxContainer = HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 10)
+	_modal_vbox.add_child(footer)
+	_armed_confirm_btn = _styled_button(default_txt, Color(0.16, 0.46, 0.34), Color(0.48, 0.92, 0.66))
+	_armed_confirm_btn.custom_minimum_size = Vector2(260, 38)
+	_armed_confirm_btn.disabled = true
+	_armed_confirm_btn.pressed.connect(func() -> void:
+		if _armed_option_key != "" and not _armed_option_payload.is_empty():
+			_emit_answer(_armed_option_payload)
+	)
+	footer.add_child(_armed_confirm_btn)
 
 
 # =============================================================================

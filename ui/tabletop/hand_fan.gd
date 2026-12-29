@@ -2,9 +2,10 @@ class_name HandFan
 extends Control
 
 ## 杀戮尖塔 / 炉石传说风格扇形弧线手牌区：
-## 真实 ArkhamDB 英文牌面 + 平滑悬浮抬升/回正/放大动画 + 可打出青金光环直点打出 + 投入/调度勾选模式。
+## 真实 ArkhamDB 英文牌面 + 平滑悬浮抬升/回正/放大动画 + 向上拖动至牌桌打出 + 投入/调度勾选模式。
 
 signal card_clicked(card_id: String, definition_id: String)
+signal card_drag_started(card_id: String, definition_id: String, screen_pos: Vector2)
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal card_unhovered(card_id: String)
 signal card_right_clicked(card_id: String, definition_id: String)
@@ -42,6 +43,14 @@ func get_card_widgets() -> Dictionary:
 	return out
 
 
+func set_card_dragging(target_card_id: String, dragging: bool) -> void:
+	for cw: CardWidget in _cards:
+		if is_instance_valid(cw) and cw.card_id == target_card_id:
+			cw.modulate.a = 0.28 if dragging else 1.0
+	if dragging:
+		_set_hovered_index(-1)
+
+
 ## items: Array[Dictionary] with keys:
 ##   card_id, definition_id, playable (bool), selectable (bool), selected (bool), badge_text (String), badge_color (Color)
 func render_hand(items: Array[Dictionary]) -> void:
@@ -72,6 +81,7 @@ func render_hand(items: Array[Dictionary]) -> void:
 		var cw: CardWidget = CardWidget.new()
 		cw.hover_lift_px = 0.0
 		cw.hover_scale = 1.0
+		cw.drag_enabled = playable
 		add_child(cw)
 		cw.setup(cid, def_id, _art_cache, card_size, false, true)
 
@@ -95,6 +105,9 @@ func render_hand(items: Array[Dictionary]) -> void:
 
 		var idx: int = i
 		cw.card_clicked.connect(func(c: String, d: String) -> void: card_clicked.emit(c, d))
+		cw.card_drag_started.connect(func(c: String, d: String, sp: Vector2) -> void:
+			card_drag_started.emit(c, d, sp)
+		)
 		cw.card_right_clicked.connect(func(c: String, d: String) -> void: card_right_clicked.emit(c, d))
 		cw.card_right_clicked_at.connect(func(c: String, d: String, bf: bool, pos: Vector2) -> void:
 			card_right_clicked_at.emit(c, d, bf, pos)
