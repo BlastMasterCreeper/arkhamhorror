@@ -522,6 +522,7 @@ const PROMPT_LABELS: Dictionary = {
 	"res_choice": "场景 3b · 保卫家园",
 	"assign_horror": "分配恐惧",
 	"assign_damage": "分配伤害",
+	"assign_damage_and_horror": "同时分配伤害与恐惧",
 	"deal_shares": "分配伤害 / 恐惧",
 	"cancel_shares": "选择取消伤害 / 恐惧",
 	"clue_shares": "分摊线索",
@@ -552,6 +553,7 @@ const OPTION_LABELS: Dictionary = {
 	"done": "完成并进入下一剧本",
 	"damage": "伤害",
 	"horror": "恐惧",
+	"damage_and_horror": "伤害与恐惧",
 	"physical": "肉体创伤",
 	"mental": "精神创伤",
 	"advance": "花费线索 · 立即推进场景",
@@ -600,6 +602,7 @@ const ABILITY_LABELS: Dictionary = {
 const RESOURCE_LABELS: Dictionary = {
 	"damage": "伤害",
 	"horror": "恐惧",
+	"damage_and_horror": "伤害与恐惧",
 	"clue": "线索",
 	"clue_shares": "线索",
 	"resource": "资源",

@@ -196,6 +196,10 @@ pub enum InteractionPayload {
         quantity: QuantitySpec,
         #[serde(default)]
         optional: bool,
+        /// Optional independent per-prefix sub-pool exact totals (e.g. `{"damage": 2, "horror": 2}`
+        /// for simultaneous damage+horror assignment with `"damage:<id>"` / `"horror:<id>"` target ids).
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        group_totals: BTreeMap<String, u32>,
     },
     /// 4. Investigation action / fast player / skill-test commit window.
     PlayerWindow {
@@ -617,6 +621,7 @@ pub fn validate_answer(
                 targets,
                 quantity,
                 optional,
+                group_totals,
                 ..
             },
             InteractionAnswerPayload::AssignedAmounts { allocations },
@@ -654,6 +659,30 @@ pub fn validate_answer(
                         max: target.max_amount,
                         got,
                     });
+                }
+            }
+            if !group_totals.is_empty() {
+                for (prefix, &req_group_total) in group_totals {
+                    let pref = format!("{prefix}:");
+                    let group_targets: Vec<AssignTargetDto> = targets
+                        .iter()
+                        .filter(|t| t.target_id.starts_with(&pref))
+                        .cloned()
+                        .collect();
+                    let g_cap = bounded_total_capacity(&group_targets);
+                    let eff_req = g_cap.map_or(req_group_total, |c| req_group_total.min(c));
+                    let g_sum: u32 = allocations
+                        .iter()
+                        .filter(|(k, _)| k.starts_with(&pref))
+                        .map(|(_, &v)| v)
+                        .sum();
+                    if g_sum != eff_req {
+                        return Err(InteractionError::TotalAmountOutOfBounds {
+                            min: eff_req,
+                            max: Some(eff_req),
+                            got: g_sum,
+                        });
+                    }
                 }
             }
             let cap = bounded_total_capacity(targets);
@@ -789,6 +818,7 @@ pub fn auto_answer(
             targets,
             quantity,
             optional,
+            group_totals,
             ..
         } => {
             let is_optional = *optional || quantity.min_bound() == 0;
@@ -796,6 +826,44 @@ pub fn auto_answer(
                 InteractionAnswerPayload::AssignedAmounts {
                     allocations: BTreeMap::new(),
                 }
+            } else if !group_totals.is_empty() {
+                let mut allocations = BTreeMap::new();
+                for (prefix, &req_group_total) in group_totals {
+                    let pref = format!("{prefix}:");
+                    let group_targets: Vec<&AssignTargetDto> = targets
+                        .iter()
+                        .filter(|t| t.target_id.starts_with(&pref))
+                        .collect();
+                    let g_cap = bounded_total_capacity(
+                        &group_targets.iter().map(|t| (*t).clone()).collect::<Vec<_>>(),
+                    );
+                    let g_total = g_cap.map_or(req_group_total, |c| req_group_total.min(c));
+                    let mut g_assigned: u32 = 0;
+                    for t in &group_targets {
+                        if t.min_amount > 0 {
+                            allocations.insert(t.target_id.clone(), t.min_amount);
+                            g_assigned += t.min_amount;
+                        }
+                    }
+                    for t in &group_targets {
+                        if g_assigned >= g_total {
+                            break;
+                        }
+                        let cur = allocations.get(&t.target_id).copied().unwrap_or(0);
+                        let rem_cap = t
+                            .max_amount
+                            .map_or(g_total - g_assigned, |mx| mx.saturating_sub(cur));
+                        let take = (g_total - g_assigned).min(rem_cap);
+                        if take > 0 {
+                            allocations.insert(t.target_id.clone(), cur + take);
+                            g_assigned += take;
+                        }
+                    }
+                    if g_assigned < g_total {
+                        return Err(InteractionError::NoEligibleCandidate(req.prompt.clone()));
+                    }
+                }
+                InteractionAnswerPayload::AssignedAmounts { allocations }
             } else {
                 let cap = bounded_total_capacity(targets);
                 let target_total = cap.map_or(quantity.min_bound(), |c| quantity.min_bound().min(c));
@@ -1546,6 +1614,7 @@ mod tests {
                 ],
                 quantity: QuantitySpec::exact(3),
                 optional: false,
+                group_totals: BTreeMap::new(),
             },
         };
         assert!(matches!(
@@ -1626,6 +1695,7 @@ mod tests {
                 }],
                 quantity: QuantitySpec::up_to(5),
                 optional: true,
+                group_totals: BTreeMap::new(),
             },
         };
         assert!(matches!(

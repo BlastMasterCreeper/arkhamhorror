@@ -3458,46 +3458,69 @@ fn ally_in_play_prompts_damage_and_horror_assignment_and_triggers_guard_dog_reac
         )
         .unwrap();
 
-    // MUST suspend with `assign_damage` offering BOTH Roland (`inv_roland`) AND Guard Dog (`c_dog_1`, max 3)!
-    let dmg_pi = match atk_out {
+    // MUST suspend ONCE with combined `assign_damage_and_horror` offering BOTH damage (2)
+    // AND horror (2) simultaneously BEFORE any Guard Dog reaction or token placement!
+    let bundle_pi = match atk_out {
         IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
-        other => panic!("expected assign_damage PI when Guard Dog is in play, got {other:?}"),
+        other => panic!("expected combined assign_damage_and_horror PI when Guard Dog is in play, got {other:?}"),
     };
-    assert_eq!(dmg_pi.prompt, "assign_damage");
-    match &dmg_pi.payload {
+    assert_eq!(bundle_pi.prompt, "assign_damage_and_horror");
+    match &bundle_pi.payload {
         InteractionPayload::AssignAmounts {
             resource_kind,
             targets,
+            group_totals,
             ..
         } => {
-            assert_eq!(resource_kind, "damage");
-            assert!(
-                targets.iter().any(|t| t.target_id == "inv_roland"),
-                "assign_damage must include Roland: {targets:?}"
-            );
-            let dog_t = targets
+            assert_eq!(resource_kind, "damage_and_horror");
+            assert_eq!(group_totals.get("damage"), Some(&2));
+            assert_eq!(group_totals.get("horror"), Some(&2));
+            let dog_d = targets
                 .iter()
-                .find(|t| t.target_id == "c_dog_1")
-                .expect("assign_damage MUST include Guard Dog (01521)!");
-            assert_eq!(dog_t.max_amount, Some(3));
+                .find(|t| t.target_id == "damage:c_dog_1")
+                .expect("bundled assign MUST include damage:c_dog_1!");
+            assert_eq!(dog_d.max_amount, Some(3));
+            let dog_h = targets
+                .iter()
+                .find(|t| t.target_id == "horror:c_dog_1")
+                .expect("bundled assign MUST include horror:c_dog_1!");
+            assert_eq!(dog_h.max_amount, Some(1));
         }
         other => panic!("expected AssignAmounts payload, got {other:?}"),
     }
 
-    // 3. Assign 1 damage to Guard Dog + 1 damage to Roland ->
-    //    MUST trigger Guard Dog's post-Assign `when` reaction (`01521:reaction:0`)!
-    let mut allocs_dmg = std::collections::BTreeMap::new();
-    allocs_dmg.insert("c_dog_1".to_string(), 1u32);
-    allocs_dmg.insert("inv_roland".to_string(), 1u32);
-    let after_dmg_assign = session
+    // Invalid sub-pool split (3 damage + 1 horror = 4 total) MUST be rejected!
+    let bad_split = session.submit_interaction(InteractionAnswer {
+        interaction_id: bundle_pi.interaction_id.clone(),
+        payload: InteractionAnswerPayload::AssignedAmounts {
+            allocations: std::collections::BTreeMap::from([
+                ("damage:c_dog_1".to_string(), 2u32),
+                ("damage:inv_roland".to_string(), 1u32),
+                ("horror:inv_roland".to_string(), 1u32),
+            ]),
+        },
+    });
+    assert!(
+        bad_split.is_err(),
+        "Violating damage/horror group_totals (3 dmg + 1 hor) MUST be rejected!"
+    );
+
+    // 3. Assign BOTH damage (1 Dog + 1 Roland) AND horror (1 Dog + 1 Roland) in ONE step ->
+    //    MUST trigger Guard Dog's post-Assign `when` reaction (`01521:reaction:0`) while Dog is still alive!
+    let mut allocs_both = std::collections::BTreeMap::new();
+    allocs_both.insert("damage:c_dog_1".to_string(), 1u32);
+    allocs_both.insert("damage:inv_roland".to_string(), 1u32);
+    allocs_both.insert("horror:c_dog_1".to_string(), 1u32);
+    allocs_both.insert("horror:inv_roland".to_string(), 1u32);
+    let after_assign = session
         .submit_interaction(InteractionAnswer {
-            interaction_id: dmg_pi.interaction_id,
+            interaction_id: bundle_pi.interaction_id,
             payload: InteractionAnswerPayload::AssignedAmounts {
-                allocations: allocs_dmg,
+                allocations: allocs_both,
             },
         })
         .unwrap();
-    let dog_rw = match after_dmg_assign {
+    let dog_rw = match after_assign {
         InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
         other => panic!("expected Guard Dog 01521:reaction:0 ResponseWindow, got {other:?}"),
     };
@@ -3512,9 +3535,10 @@ fn ally_in_play_prompts_damage_and_horror_assignment_and_triggers_guard_dog_reac
         other => panic!("expected ResponseWindow for Guard Dog, got {other:?}"),
     };
 
-    // Trigger Guard Dog reaction -> deals 1 damage to Ghoul Priest, applies 1 dmg to Dog & 1 dmg to Roland,
-    // and then MUST suspend with `assign_horror` (2 horror: Roland + Guard Dog max 1)!
-    let horror_step = session
+    // Trigger Guard Dog reaction -> deals 1 damage to Ghoul Priest, then applies BOTH
+    // already-assigned damage AND horror simultaneously (defeating Dog), resolving IMMEDIATELY
+    // with NO second horror assignment prompt!
+    let done_step = session
         .submit_interaction(InteractionAnswer {
             interaction_id: dog_rw.interaction_id,
             payload: InteractionAnswerPayload::ResponseWindowChoice {
@@ -3522,47 +3546,66 @@ fn ally_in_play_prompts_damage_and_horror_assignment_and_triggers_guard_dog_reac
             },
         })
         .unwrap();
-    let horror_pi = match horror_step {
-        InteractionStepDto::NeedInteraction { interaction, .. } => interaction,
-        other => panic!("expected assign_horror PI after damage leg, got {other:?}"),
-    };
-    assert_eq!(horror_pi.prompt, "assign_horror");
-    match &horror_pi.payload {
-        InteractionPayload::AssignAmounts {
-            resource_kind,
-            targets,
-            ..
-        } => {
-            assert_eq!(resource_kind, "horror");
-            let dog_t = targets
-                .iter()
-                .find(|t| t.target_id == "c_dog_1")
-                .expect("assign_horror MUST include Guard Dog (01521)!");
-            assert_eq!(dog_t.max_amount, Some(1));
-        }
-        other => panic!("expected AssignAmounts payload for horror, got {other:?}"),
-    }
-
-    // Assign 1 horror to Guard Dog (defeats it!) + 1 horror to Roland
-    let mut allocs_hor = std::collections::BTreeMap::new();
-    allocs_hor.insert("c_dog_1".to_string(), 1u32);
-    allocs_hor.insert("inv_roland".to_string(), 1u32);
-    let done_step = session
-        .submit_interaction(InteractionAnswer {
-            interaction_id: horror_pi.interaction_id,
-            payload: InteractionAnswerPayload::AssignedAmounts {
-                allocations: allocs_hor,
-            },
-        })
-        .unwrap();
     assert!(
         matches!(done_step, InteractionStepDto::Resolved { .. }),
-        "expected enemy attack to finish cleanly, got {done_step:?}"
+        "After Guard Dog reaction, BOTH damage & horror must apply simultaneously with NO second assign prompt! got {done_step:?}"
     );
 
     let vs_end = session.view_state();
     assert_eq!(vs_end.investigators[0].damage, 1, "Roland took 1 damage");
     assert_eq!(vs_end.investigators[0].horror, 1, "Roland took 1 horror");
+    assert_eq!(
+        vs_end.cards["c_dog_1"].place, "investigator_discard",
+        "Guard Dog soaked 1 damage + 1 horror simultaneously and was defeated afterward"
+    );
+    assert_eq!(
+        vs_end.cards["c_priest"].tokens.get("damage").copied().unwrap_or(0),
+        1,
+        "Guard Dog reaction dealt 1 damage to attacking Ghoul Priest"
+    );
+
+    // 4. Regression: assigning ONLY horror (0 damage!) to a fresh Guard Dog MUST NOT false-trigger 01521:reaction:0!
+    let _ = session
+        .commit_intents(&[arkham_rules::intent::Intent::MoveCard {
+            card_id: "c_dog_1".into(),
+            from_region: "investigator_discard_inv_roland".into(),
+            to_region: "play_area_inv_roland".into(),
+        }])
+        .unwrap();
+    let atk2 = session
+        .trigger_flow_json(
+            "seq.enemy.attack",
+            r#"{"subject":"c_priest","target":"inv_roland","investigator":"inv_roland","attack_kind":"enemy_phase"}"#,
+            "c_priest",
+            "inv_roland",
+            6,
+        )
+        .unwrap();
+    let pi2 = match atk2 {
+        IrRunOutcome::NeedInteraction { interaction, .. } => interaction,
+        other => panic!("expected 2nd bundled assign PI, got {other:?}"),
+    };
+    let done2 = session
+        .submit_interaction(InteractionAnswer {
+            interaction_id: pi2.interaction_id,
+            payload: InteractionAnswerPayload::AssignedAmounts {
+                allocations: std::collections::BTreeMap::from([
+                    ("damage:inv_roland".to_string(), 2u32),
+                    ("horror:c_dog_1".to_string(), 1u32),
+                    ("horror:inv_roland".to_string(), 1u32),
+                ]),
+            },
+        })
+        .unwrap();
+    assert!(
+        matches!(done2, InteractionStepDto::Resolved { .. }),
+        "Guard Dog taking 0 damage and 1 horror MUST NOT false-trigger damage-only 01521:reaction:0! got {done2:?}"
+    );
+    assert_eq!(
+        session.view_state().cards["c_priest"].tokens.get("damage").copied().unwrap_or(0),
+        1,
+        "Ghoul Priest must still have only 1 damage (Guard Dog did NOT trigger)"
+    );
     assert_eq!(
         vs_end.cards["c_priest"].tokens.get("damage").copied().unwrap_or(0),
         1,

@@ -70,6 +70,8 @@ var _assign_value_labels: Dictionary = {}
 var _assign_bounds: Dictionary = {}
 var _assign_inc_buttons: Dictionary = {}
 var _assign_dec_buttons: Dictionary = {}
+var _assign_group_totals: Dictionary = {}
+var _assign_group_status_labels: Dictionary = {}
 var _assign_confirm_btn: Button = null
 var _assign_status_label: Label = null
 
@@ -1282,6 +1284,116 @@ func _assign_visual_kind(prompt: String, res_kind: String) -> String:
 	return ""
 
 
+func _assign_theme_for(vkind: String) -> Dictionary:
+	match vkind:
+		"horror":
+			return {
+				"accent": Color(0.54, 0.64, 0.98, 0.96),
+				"badge_bg": Color(0.14, 0.18, 0.44, 0.95),
+				"val_col": Color(0.78, 0.84, 1.0),
+				"inc_bg": Color(0.18, 0.24, 0.56),
+				"inc_bd": Color(0.56, 0.66, 0.98),
+				"dec_bd": Color(0.40, 0.46, 0.74),
+				"halo_bg": Color(0.12, 0.16, 0.36, 0.95),
+				"halo_bd": Color(0.52, 0.62, 0.96, 0.90),
+			}
+		"damage":
+			return {
+				"accent": Color(0.92, 0.42, 0.38, 0.96),
+				"badge_bg": Color(0.46, 0.14, 0.18, 0.95),
+				"val_col": Color(1.0, 0.60, 0.54),
+				"inc_bg": Color(0.48, 0.16, 0.18),
+				"inc_bd": Color(0.94, 0.44, 0.40),
+				"dec_bd": Color(0.60, 0.40, 0.42),
+				"halo_bg": Color(0.30, 0.10, 0.12, 0.95),
+				"halo_bd": Color(0.92, 0.42, 0.38, 0.90),
+			}
+		"clue":
+			return {
+				"accent": Color(0.38, 0.86, 0.68, 0.96),
+				"badge_bg": Color(0.10, 0.30, 0.24, 0.95),
+				"val_col": Color(0.62, 0.96, 0.82),
+				"inc_bg": Color(0.14, 0.38, 0.30),
+				"inc_bd": Color(0.42, 0.88, 0.72),
+				"dec_bd": Color(0.36, 0.56, 0.50),
+				"halo_bg": Color(0.08, 0.24, 0.18, 0.95),
+				"halo_bd": Color(0.42, 0.88, 0.70, 0.90),
+			}
+		_:
+			return {
+				"accent": Color(0.90, 0.74, 0.36, 0.96),
+				"badge_bg": Color(0.34, 0.24, 0.10, 0.94),
+				"val_col": Color(0.98, 0.86, 0.48),
+				"inc_bg": Color(0.40, 0.28, 0.10),
+				"inc_bd": Color(0.92, 0.76, 0.36),
+				"dec_bd": Color(0.54, 0.50, 0.42),
+				"halo_bg": Color(0.22, 0.17, 0.08, 0.94),
+				"halo_bd": Color(0.86, 0.70, 0.34, 0.88),
+			}
+
+
+func _add_assign_stepper_row(
+	parent: VBoxContainer,
+	tid: String,
+	row_vkind: String,
+	min_amt: int,
+	max_amt: int,
+	res_kind: String,
+	min_total: int,
+	max_total: int,
+	optional: bool
+) -> void:
+	var th: Dictionary = _assign_theme_for(row_vkind)
+	var ctrl_row: HBoxContainer = HBoxContainer.new()
+	ctrl_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ctrl_row.add_theme_constant_override("separation", 8)
+	parent.add_child(ctrl_row)
+
+	var dec_btn: Button = _styled_button(" − ", Color(0.18, 0.20, 0.28), th["dec_bd"] as Color)
+	dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
+	ctrl_row.add_child(dec_btn)
+	_assign_dec_buttons[tid] = dec_btn
+
+	var val_pill: PanelContainer = PanelContainer.new()
+	var vp_style: StyleBoxFlat = StyleBoxFlat.new()
+	vp_style.bg_color = th["halo_bg"] as Color
+	vp_style.border_color = th["halo_bd"] as Color
+	vp_style.set_border_width_all(1)
+	vp_style.set_corner_radius_all(8)
+	vp_style.content_margin_left = 8
+	vp_style.content_margin_right = 10
+	vp_style.content_margin_top = 3
+	vp_style.content_margin_bottom = 3
+	val_pill.add_theme_stylebox_override("panel", vp_style)
+	ctrl_row.add_child(val_pill)
+
+	var vp_row: HBoxContainer = HBoxContainer.new()
+	vp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vp_row.add_theme_constant_override("separation", 6)
+	val_pill.add_child(vp_row)
+
+	if row_vkind != "":
+		var tok_tex: Texture2D = TabletopAssets.token(row_vkind)
+		if tok_tex != null:
+			vp_row.add_child(TabletopAssets.make_icon_rect(tok_tex, Vector2(24, 24)))
+		elif ArkhamIcons.has_icon(row_vkind):
+			vp_row.add_child(ArkhamIcons.make_icon_label(row_vkind, 18, th["val_col"] as Color))
+
+	var val_lbl: Label = Label.new()
+	val_lbl.custom_minimum_size = Vector2(24, 0)
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val_lbl.add_theme_font_size_override("font_size", 17)
+	val_lbl.modulate = th["val_col"] as Color
+	val_lbl.text = str(min_amt)
+	vp_row.add_child(val_lbl)
+	_assign_value_labels[tid] = val_lbl
+
+	var inc_btn: Button = _styled_button(" + ", th["inc_bg"] as Color, th["inc_bd"] as Color)
+	inc_btn.pressed.connect(_adjust_assign.bind(tid, 1, min_amt, max_amt, res_kind, min_total, max_total, optional))
+	ctrl_row.add_child(inc_btn)
+	_assign_inc_buttons[tid] = inc_btn
+
+
 func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	_modal_panel.custom_minimum_size = Vector2(680, 0)
 	_assign_values.clear()
@@ -1289,9 +1401,17 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	_assign_bounds.clear()
 	_assign_inc_buttons.clear()
 	_assign_dec_buttons.clear()
+	_assign_group_totals.clear()
+	_assign_group_status_labels.clear()
+	_assign_status_label = null
 
 	var res_kind: String = str(payload.get("resource_kind", ""))
-	var vkind: String = _assign_visual_kind(prompt, res_kind)
+	var raw_groups_var: Variant = payload.get("group_totals", {})
+	if raw_groups_var is Dictionary:
+		for gk: Variant in (raw_groups_var as Dictionary).keys():
+			_assign_group_totals[str(gk)] = int((raw_groups_var as Dictionary)[gk])
+	var is_bundled: bool = not _assign_group_totals.is_empty()
+	var vkind: String = "" if is_bundled else _assign_visual_kind(prompt, res_kind)
 	var res_zh: String = TabletopCatalog.resource_label(res_kind if res_kind != "" else vkind)
 	var targets: Array = payload.get("targets", []) as Array
 	var optional: bool = bool(payload.get("optional", false))
@@ -1299,168 +1419,209 @@ func _build_assign_amounts_modal(prompt: String, payload: Dictionary) -> void:
 	var min_total: int = bounds.x
 	var max_total: int = bounds.y
 
-	# Distinct visual theme per resource kind (Horror = Indigo-Blue, Damage = Crimson-Red, Clue = Teal, Resource = Gold)
-	var accent_border: Color = Color(0.90, 0.74, 0.36, 0.96)
-	var cap_badge_bg: Color = Color(0.34, 0.24, 0.10, 0.94)
-	var val_col: Color = Color(0.98, 0.86, 0.48)
-	var inc_bg: Color = Color(0.40, 0.28, 0.10)
-	var inc_bd: Color = Color(0.92, 0.76, 0.36)
-	var dec_bd: Color = Color(0.54, 0.50, 0.42)
-	var halo_bg: Color = Color(0.22, 0.17, 0.08, 0.94)
-	var halo_bd: Color = Color(0.86, 0.70, 0.34, 0.88)
-	match vkind:
-		"horror":
-			accent_border = Color(0.54, 0.64, 0.98, 0.96)
-			cap_badge_bg = Color(0.14, 0.18, 0.44, 0.95)
-			val_col = Color(0.78, 0.84, 1.0)
-			inc_bg = Color(0.18, 0.24, 0.56)
-			inc_bd = Color(0.56, 0.66, 0.98)
-			dec_bd = Color(0.40, 0.46, 0.74)
-			halo_bg = Color(0.12, 0.16, 0.36, 0.95)
-			halo_bd = Color(0.52, 0.62, 0.96, 0.90)
-		"damage":
-			accent_border = Color(0.92, 0.42, 0.38, 0.96)
-			cap_badge_bg = Color(0.46, 0.14, 0.18, 0.95)
-			val_col = Color(1.0, 0.60, 0.54)
-			inc_bg = Color(0.48, 0.16, 0.18)
-			inc_bd = Color(0.94, 0.44, 0.40)
-			dec_bd = Color(0.60, 0.40, 0.42)
-			halo_bg = Color(0.30, 0.10, 0.12, 0.95)
-			halo_bd = Color(0.92, 0.42, 0.38, 0.90)
-		"clue":
-			accent_border = Color(0.38, 0.86, 0.68, 0.96)
-			cap_badge_bg = Color(0.10, 0.30, 0.24, 0.95)
-			val_col = Color(0.62, 0.96, 0.82)
-			inc_bg = Color(0.14, 0.38, 0.30)
-			inc_bd = Color(0.42, 0.88, 0.72)
-			dec_bd = Color(0.36, 0.56, 0.50)
-			halo_bg = Color(0.08, 0.24, 0.18, 0.95)
-			halo_bd = Color(0.42, 0.88, 0.70, 0.90)
-
+	var th: Dictionary = _assign_theme_for(vkind)
 	if _default_panel_style != null:
 		var themed_panel: StyleBoxFlat = _default_panel_style.duplicate() as StyleBoxFlat
-		themed_panel.border_color = accent_border
+		themed_panel.border_color = Color(0.84, 0.54, 0.88, 0.96) if is_bundled else (th["accent"] as Color)
 		_modal_panel.add_theme_stylebox_override("panel", themed_panel)
 
-	var badge_title: String = "数值分摊"
-	_build_header_strip(
-		badge_title,
-		TabletopCatalog.prompt_label(prompt),
-		"使用各卡牌下方的「- / +」按钮分配 %s，或点击「一键默认分配」。" % res_zh
+	var subtitle_txt: String = (
+		"伤害与恐惧需一次性同时分配完成（在任何「将承受」反应与结算之前）；确认后同步生效。"
+		if is_bundled
+		else ("使用各卡牌下方的「- / +」按钮分配 %s，或点击「一键默认分配」。" % res_zh)
 	)
+	_build_header_strip("数值分摊", TabletopCatalog.prompt_label(prompt), subtitle_txt)
 
-	var status_row: HBoxContainer = HBoxContainer.new()
-	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	status_row.add_theme_constant_override("separation", 8)
-	_modal_vbox.add_child(status_row)
+	if is_bundled:
+		var status_bar: HBoxContainer = HBoxContainer.new()
+		status_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+		status_bar.add_theme_constant_override("separation", 22)
+		_modal_vbox.add_child(status_bar)
+		var group_order: Array[String] = ["damage", "horror"]
+		for gk_raw: Variant in _assign_group_totals.keys():
+			var gs: String = str(gk_raw)
+			if not group_order.has(gs):
+				group_order.append(gs)
+		for gkey: String in group_order:
+			if not _assign_group_totals.has(gkey):
+				continue
+			var gth: Dictionary = _assign_theme_for(gkey)
+			var g_pill: PanelContainer = PanelContainer.new()
+			var gp_st: StyleBoxFlat = StyleBoxFlat.new()
+			gp_st.bg_color = gth["halo_bg"] as Color
+			gp_st.border_color = gth["halo_bd"] as Color
+			gp_st.set_border_width_all(1)
+			gp_st.set_corner_radius_all(8)
+			gp_st.content_margin_left = 10
+			gp_st.content_margin_right = 12
+			gp_st.content_margin_top = 4
+			gp_st.content_margin_bottom = 4
+			g_pill.add_theme_stylebox_override("panel", gp_st)
+			status_bar.add_child(g_pill)
 
-	var header_tok_tex: Texture2D = TabletopAssets.token(vkind) if vkind != "" else null
-	if header_tok_tex != null:
-		status_row.add_child(TabletopAssets.make_icon_rect(header_tok_tex, Vector2(24, 24)))
-	elif vkind != "" and ArkhamIcons.has_icon(vkind):
-		status_row.add_child(ArkhamIcons.make_icon_label(vkind, 20, val_col))
+			var g_row: HBoxContainer = HBoxContainer.new()
+			g_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			g_row.add_theme_constant_override("separation", 6)
+			g_pill.add_child(g_row)
+			var g_tex: Texture2D = TabletopAssets.token(gkey)
+			if g_tex != null:
+				g_row.add_child(TabletopAssets.make_icon_rect(g_tex, Vector2(22, 22)))
+			var g_lbl: Label = Label.new()
+			g_lbl.add_theme_font_size_override("font_size", 14)
+			g_row.add_child(g_lbl)
+			_assign_group_status_labels[gkey] = g_lbl
+	else:
+		var status_row: HBoxContainer = HBoxContainer.new()
+		status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		status_row.add_theme_constant_override("separation", 8)
+		_modal_vbox.add_child(status_row)
 
-	_assign_status_label = Label.new()
-	_assign_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_assign_status_label.add_theme_font_size_override("font_size", 14)
-	status_row.add_child(_assign_status_label)
+		var header_tok_tex: Texture2D = TabletopAssets.token(vkind) if vkind != "" else null
+		if header_tok_tex != null:
+			status_row.add_child(TabletopAssets.make_icon_rect(header_tok_tex, Vector2(24, 24)))
+		elif vkind != "" and ArkhamIcons.has_icon(vkind):
+			status_row.add_child(ArkhamIcons.make_icon_label(vkind, 20, th["val_col"] as Color))
+
+		_assign_status_label = Label.new()
+		_assign_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_assign_status_label.add_theme_font_size_override("font_size", 14)
+		status_row.add_child(_assign_status_label)
 
 	var cards_row: HFlowContainer = HFlowContainer.new()
 	cards_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("h_separation", 18)
+	cards_row.add_theme_constant_override("h_separation", 20)
 	cards_row.add_theme_constant_override("v_separation", 12)
 	_modal_vbox.add_child(cards_row)
 
 	var cards_dict: Dictionary = _current_view.get("cards", {}) as Dictionary
-	for item_var: Variant in targets:
-		if not (item_var is Dictionary):
-			continue
-		var t: Dictionary = item_var as Dictionary
-		var tid: String = str(t.get("target_id", ""))
-		var min_amt: int = int(t.get("min_amount", 0))
-		var max_var: Variant = t.get("max_amount", null)
-		var max_amt: int = -1 if max_var == null else int(max_var)
-		_assign_values[tid] = min_amt
-		_assign_bounds[tid] = {"min": min_amt, "max": max_amt}
+	if is_bundled:
+		# Merge `"damage:<cid>"` & `"horror:<cid>"` targets so each card renders ONCE with stacked Damage + Horror steppers!
+		var card_order: Array[String] = []
+		var card_entries: Dictionary = {}
+		for item_var: Variant in targets:
+			if not (item_var is Dictionary):
+				continue
+			var t: Dictionary = item_var as Dictionary
+			var full_tid: String = str(t.get("target_id", ""))
+			var colon_idx: int = full_tid.find(":")
+			var grp: String = full_tid.substr(0, colon_idx) if colon_idx > 0 else "damage"
+			var base_cid: String = full_tid.substr(colon_idx + 1) if colon_idx > 0 else full_tid
+			var min_amt: int = int(t.get("min_amount", 0))
+			var max_var: Variant = t.get("max_amount", null)
+			var max_amt: int = -1 if max_var == null else int(max_var)
+			_assign_values[full_tid] = min_amt
+			_assign_bounds[full_tid] = {"min": min_amt, "max": max_amt, "group": grp}
+			if not card_entries.has(base_cid):
+				card_order.append(base_cid)
+				card_entries[base_cid] = {}
+			(card_entries[base_cid] as Dictionary)[grp] = {"tid": full_tid, "min": min_amt, "max": max_amt}
 
-		var col: VBoxContainer = VBoxContainer.new()
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.add_theme_constant_override("separation", 6)
-		cards_row.add_child(col)
+		for base_cid: String in card_order:
+			var grp_map: Dictionary = card_entries[base_cid] as Dictionary
+			var col: VBoxContainer = VBoxContainer.new()
+			col.alignment = BoxContainer.ALIGNMENT_CENTER
+			col.add_theme_constant_override("separation", 6)
+			cards_row.add_child(col)
 
-		var cinfo: Dictionary = cards_dict.get(tid, {}) as Dictionary
-		var def_id: String = str(cinfo.get("definition_id", ""))
-		var ctoks: Dictionary = cinfo.get("tokens", {}) as Dictionary
-		var is_land: bool = TabletopCatalog.is_landscape(def_id)
-		var csize: Vector2 = Vector2(180, 126) if is_land else Vector2(114, 158)
-		var cw: CardWidget = CardWidget.new()
-		col.add_child(cw)
-		cw.setup(tid, def_id, _art_cache, csize, false, true)
-		var cap_tag: String = "最多 %d" % max_amt
-		if max_amt < 0:
-			if vkind == "horror":
-				var max_san: int = TabletopCatalog.card_sanity(def_id)
-				var cur_hor: int = int(ctoks.get("horror", 0))
-				cap_tag = ("神智 %d/%d" % [maxi(0, max_san - cur_hor), max_san]) if max_san > 0 else "调查员承受"
-			elif vkind == "damage":
-				var max_hp: int = TabletopCatalog.card_health(def_id)
-				var cur_dmg: int = int(ctoks.get("damage", 0))
-				cap_tag = ("生命 %d/%d" % [maxi(0, max_hp - cur_dmg), max_hp]) if max_hp > 0 else "调查员承受"
-			else:
-				cap_tag = "无上限"
-		cw.set_corner_badges("", Color.TRANSPARENT, cap_tag, cap_badge_bg, "", vkind)
-		cw.set_physical_tokens(ctoks)
-		_wire_card_hover(cw)
+			var cinfo: Dictionary = cards_dict.get(base_cid, {}) as Dictionary
+			var def_id: String = str(cinfo.get("definition_id", ""))
+			var ctoks: Dictionary = cinfo.get("tokens", {}) as Dictionary
+			var is_land: bool = TabletopCatalog.is_landscape(def_id)
+			var csize: Vector2 = Vector2(180, 126) if is_land else Vector2(114, 158)
+			var cw: CardWidget = CardWidget.new()
+			col.add_child(cw)
+			cw.setup(base_cid, def_id, _art_cache, csize, false, true)
 
-		var ctrl_row: HBoxContainer = HBoxContainer.new()
-		ctrl_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		ctrl_row.add_theme_constant_override("separation", 8)
-		col.add_child(ctrl_row)
+			var tl_txt: String = ""
+			var tl_bg: Color = Color.TRANSPARENT
+			var tl_icon: String = ""
+			if grp_map.has("damage"):
+				var d_info: Dictionary = grp_map["damage"] as Dictionary
+				var d_max: int = int(d_info["max"])
+				if d_max < 0:
+					var mhp: int = TabletopCatalog.card_health(def_id)
+					var cdmg: int = int(ctoks.get("damage", 0))
+					tl_txt = ("生命 %d/%d" % [maxi(0, mhp - cdmg), mhp]) if mhp > 0 else "承受伤害"
+				else:
+					tl_txt = "上限 %d" % d_max
+				tl_bg = Color(0.46, 0.14, 0.18, 0.95)
+				tl_icon = "damage"
 
-		var dec_btn: Button = _styled_button(" − ", Color(0.18, 0.20, 0.28), dec_bd)
-		dec_btn.pressed.connect(_adjust_assign.bind(tid, -1, min_amt, max_amt, res_kind, min_total, max_total, optional))
-		ctrl_row.add_child(dec_btn)
-		_assign_dec_buttons[tid] = dec_btn
+			var tr_txt: String = ""
+			var tr_bg: Color = Color.TRANSPARENT
+			var tr_icon: String = ""
+			if grp_map.has("horror"):
+				var h_info: Dictionary = grp_map["horror"] as Dictionary
+				var h_max: int = int(h_info["max"])
+				if h_max < 0:
+					var msan: int = TabletopCatalog.card_sanity(def_id)
+					var chor: int = int(ctoks.get("horror", 0))
+					tr_txt = ("神智 %d/%d" % [maxi(0, msan - chor), msan]) if msan > 0 else "承受恐惧"
+				else:
+					tr_txt = "上限 %d" % h_max
+				tr_bg = Color(0.14, 0.18, 0.44, 0.95)
+				tr_icon = "horror"
 
-		# Themed counter badge pairing the exact token icon (horror brain / damage heart / clue / resource) with the value
-		var val_pill: PanelContainer = PanelContainer.new()
-		var vp_style: StyleBoxFlat = StyleBoxFlat.new()
-		vp_style.bg_color = halo_bg
-		vp_style.border_color = halo_bd
-		vp_style.set_border_width_all(1)
-		vp_style.set_corner_radius_all(8)
-		vp_style.content_margin_left = 8
-		vp_style.content_margin_right = 10
-		vp_style.content_margin_top = 3
-		vp_style.content_margin_bottom = 3
-		val_pill.add_theme_stylebox_override("panel", vp_style)
-		ctrl_row.add_child(val_pill)
+			cw.set_corner_badges(tl_txt, tl_bg, tr_txt, tr_bg, tl_icon, tr_icon)
+			cw.set_physical_tokens(ctoks)
+			_wire_card_hover(cw)
 
-		var vp_row: HBoxContainer = HBoxContainer.new()
-		vp_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		vp_row.add_theme_constant_override("separation", 6)
-		val_pill.add_child(vp_row)
+			for gkey: String in ["damage", "horror"]:
+				if grp_map.has(gkey):
+					var ginfo: Dictionary = grp_map[gkey] as Dictionary
+					_add_assign_stepper_row(
+						col,
+						str(ginfo["tid"]),
+						gkey,
+						int(ginfo["min"]),
+						int(ginfo["max"]),
+						res_kind,
+						min_total,
+						max_total,
+						optional
+					)
+	else:
+		for item_var: Variant in targets:
+			if not (item_var is Dictionary):
+				continue
+			var t: Dictionary = item_var as Dictionary
+			var tid: String = str(t.get("target_id", ""))
+			var min_amt: int = int(t.get("min_amount", 0))
+			var max_var: Variant = t.get("max_amount", null)
+			var max_amt: int = -1 if max_var == null else int(max_var)
+			_assign_values[tid] = min_amt
+			_assign_bounds[tid] = {"min": min_amt, "max": max_amt, "group": ""}
 
-		if vkind != "":
-			var tok_tex: Texture2D = TabletopAssets.token(vkind)
-			if tok_tex != null:
-				vp_row.add_child(TabletopAssets.make_icon_rect(tok_tex, Vector2(26, 26)))
-			elif ArkhamIcons.has_icon(vkind):
-				vp_row.add_child(ArkhamIcons.make_icon_label(vkind, 20, val_col))
+			var col: VBoxContainer = VBoxContainer.new()
+			col.alignment = BoxContainer.ALIGNMENT_CENTER
+			col.add_theme_constant_override("separation", 6)
+			cards_row.add_child(col)
 
-		var val_lbl: Label = Label.new()
-		val_lbl.custom_minimum_size = Vector2(26, 0)
-		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		val_lbl.add_theme_font_size_override("font_size", 18)
-		val_lbl.modulate = val_col
-		val_lbl.text = str(min_amt)
-		vp_row.add_child(val_lbl)
-		_assign_value_labels[tid] = val_lbl
+			var cinfo: Dictionary = cards_dict.get(tid, {}) as Dictionary
+			var def_id: String = str(cinfo.get("definition_id", ""))
+			var ctoks: Dictionary = cinfo.get("tokens", {}) as Dictionary
+			var is_land: bool = TabletopCatalog.is_landscape(def_id)
+			var csize: Vector2 = Vector2(180, 126) if is_land else Vector2(114, 158)
+			var cw: CardWidget = CardWidget.new()
+			col.add_child(cw)
+			cw.setup(tid, def_id, _art_cache, csize, false, true)
+			var cap_tag: String = "最多 %d" % max_amt
+			if max_amt < 0:
+				if vkind == "horror":
+					var max_san: int = TabletopCatalog.card_sanity(def_id)
+					var cur_hor: int = int(ctoks.get("horror", 0))
+					cap_tag = ("神智 %d/%d" % [maxi(0, max_san - cur_hor), max_san]) if max_san > 0 else "调查员承受"
+				elif vkind == "damage":
+					var max_hp: int = TabletopCatalog.card_health(def_id)
+					var cur_dmg: int = int(ctoks.get("damage", 0))
+					cap_tag = ("生命 %d/%d" % [maxi(0, max_hp - cur_dmg), max_hp]) if max_hp > 0 else "调查员承受"
+				else:
+					cap_tag = "无上限"
+			cw.set_corner_badges("", Color.TRANSPARENT, cap_tag, th["badge_bg"] as Color, "", vkind)
+			cw.set_physical_tokens(ctoks)
+			_wire_card_hover(cw)
 
-		var inc_btn: Button = _styled_button(" + ", inc_bg, inc_bd)
-		inc_btn.pressed.connect(_adjust_assign.bind(tid, 1, min_amt, max_amt, res_kind, min_total, max_total, optional))
-		ctrl_row.add_child(inc_btn)
-		_assign_inc_buttons[tid] = inc_btn
+			_add_assign_stepper_row(col, tid, vkind, min_amt, max_amt, res_kind, min_total, max_total, optional)
 
 	var footer: HBoxContainer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1849,14 +2010,24 @@ func _adjust_assign(
 	optional: bool
 ) -> void:
 	var cur: int = int(_assign_values.get(tid, 0))
-	var other_total: int = 0
-	for k: Variant in _assign_values.keys():
-		if str(k) != tid:
-			other_total += int(_assign_values[k])
+	var binfo: Dictionary = _assign_bounds.get(tid, {}) as Dictionary
+	var grp: String = str(binfo.get("group", ""))
 	var next: int = maxi(min_amt, cur + delta)
 	if max_amt >= 0:
 		next = mini(max_amt, next)
-	if max_total >= 0:
+	if grp != "" and _assign_group_totals.has(grp):
+		var g_max: int = int(_assign_group_totals[grp])
+		var other_in_grp: int = 0
+		for k: Variant in _assign_values.keys():
+			var ks: String = str(k)
+			if ks != tid and str((_assign_bounds.get(ks, {}) as Dictionary).get("group", "")) == grp:
+				other_in_grp += int(_assign_values[k])
+		next = mini(maxi(min_amt, g_max - other_in_grp), next)
+	elif max_total >= 0:
+		var other_total: int = 0
+		for k: Variant in _assign_values.keys():
+			if str(k) != tid:
+				other_total += int(_assign_values[k])
 		var pool_cap: int = maxi(min_amt, max_total - other_total)
 		next = mini(pool_cap, next)
 	_assign_values[tid] = next
@@ -1867,28 +2038,60 @@ func _adjust_assign(
 
 
 func _fill_assign_greedy(targets: Array, target_total: int) -> void:
-	var assigned: int = 0
-	for item_var: Variant in targets:
-		if not (item_var is Dictionary):
-			continue
-		var t: Dictionary = item_var as Dictionary
-		var tid: String = str(t.get("target_id", ""))
-		var min_amt: int = int(t.get("min_amount", 0))
-		_assign_values[tid] = min_amt
-		assigned += min_amt
-	for item_var: Variant in targets:
-		if assigned >= target_total:
-			break
-		if not (item_var is Dictionary):
-			continue
-		var t: Dictionary = item_var as Dictionary
-		var tid: String = str(t.get("target_id", ""))
-		var cur: int = int(_assign_values.get(tid, 0))
-		var max_var: Variant = t.get("max_amount", null)
-		var cap_rem: int = (target_total - assigned) if max_var == null else maxi(0, int(max_var) - cur)
-		var take: int = mini(target_total - assigned, cap_rem)
-		_assign_values[tid] = cur + take
-		assigned += take
+	if not _assign_group_totals.is_empty():
+		for gk_var: Variant in _assign_group_totals.keys():
+			var gk: String = str(gk_var)
+			var g_target: int = int(_assign_group_totals[gk])
+			var pref: String = gk + ":"
+			var g_assigned: int = 0
+			for item_var: Variant in targets:
+				if not (item_var is Dictionary):
+					continue
+				var t: Dictionary = item_var as Dictionary
+				var tid: String = str(t.get("target_id", ""))
+				if not tid.begins_with(pref):
+					continue
+				var min_amt: int = int(t.get("min_amount", 0))
+				_assign_values[tid] = min_amt
+				g_assigned += min_amt
+			for item_var: Variant in targets:
+				if g_assigned >= g_target:
+					break
+				if not (item_var is Dictionary):
+					continue
+				var t: Dictionary = item_var as Dictionary
+				var tid: String = str(t.get("target_id", ""))
+				if not tid.begins_with(pref):
+					continue
+				var cur: int = int(_assign_values.get(tid, 0))
+				var max_var: Variant = t.get("max_amount", null)
+				var cap_rem: int = (g_target - g_assigned) if max_var == null else maxi(0, int(max_var) - cur)
+				var take: int = mini(g_target - g_assigned, cap_rem)
+				_assign_values[tid] = cur + take
+				g_assigned += take
+	else:
+		var assigned: int = 0
+		for item_var: Variant in targets:
+			if not (item_var is Dictionary):
+				continue
+			var t: Dictionary = item_var as Dictionary
+			var tid: String = str(t.get("target_id", ""))
+			var min_amt: int = int(t.get("min_amount", 0))
+			_assign_values[tid] = min_amt
+			assigned += min_amt
+		for item_var: Variant in targets:
+			if assigned >= target_total:
+				break
+			if not (item_var is Dictionary):
+				continue
+			var t: Dictionary = item_var as Dictionary
+			var tid: String = str(t.get("target_id", ""))
+			var cur: int = int(_assign_values.get(tid, 0))
+			var max_var: Variant = t.get("max_amount", null)
+			var cap_rem: int = (target_total - assigned) if max_var == null else maxi(0, int(max_var) - cur)
+			var take: int = mini(target_total - assigned, cap_rem)
+			_assign_values[tid] = cur + take
+			assigned += take
 	for k: Variant in _assign_values.keys():
 		var lbl_var: Variant = _assign_value_labels.get(k, null)
 		if lbl_var is Label:
@@ -1896,6 +2099,50 @@ func _fill_assign_greedy(targets: Array, target_total: int) -> void:
 
 
 func _update_assign_status(res_kind: String, min_total: int, max_total: int, optional: bool) -> void:
+	if not _assign_group_totals.is_empty():
+		var all_valid: bool = true
+		var group_sums: Dictionary = {}
+		for gk_var: Variant in _assign_group_totals.keys():
+			var gk: String = str(gk_var)
+			var req_g: int = int(_assign_group_totals[gk])
+			var g_sum: int = 0
+			for k: Variant in _assign_values.keys():
+				var ks: String = str(k)
+				if str((_assign_bounds.get(ks, {}) as Dictionary).get("group", "")) == gk:
+					g_sum += int(_assign_values[k])
+			group_sums[gk] = g_sum
+			var g_ok: bool = g_sum == req_g
+			if not g_ok:
+				all_valid = false
+			var gl_var: Variant = _assign_group_status_labels.get(gk, null)
+			if gl_var is Label:
+				var gl: Label = gl_var as Label
+				var g_zh: String = TabletopCatalog.resource_label(gk)
+				var rem_g: int = maxi(0, req_g - g_sum)
+				var rem_txt: String = "已完" if rem_g == 0 else ("还剩 %d" % rem_g)
+				gl.text = "%s：%d / %d（%s）" % [g_zh, g_sum, req_g, rem_txt]
+				gl.modulate = Color(0.56, 0.92, 0.66) if g_ok else Color(0.98, 0.82, 0.44)
+		for tid_var: Variant in _assign_values.keys():
+			var tid: String = str(tid_var)
+			var cur: int = int(_assign_values[tid])
+			var b: Dictionary = _assign_bounds.get(tid, {}) as Dictionary
+			var min_amt: int = int(b.get("min", 0))
+			var max_amt: int = int(b.get("max", -1))
+			var gk: String = str(b.get("group", ""))
+			var g_sum: int = int(group_sums.get(gk, 0))
+			var g_max: int = int(_assign_group_totals.get(gk, -1))
+			var dec_var: Variant = _assign_dec_buttons.get(tid, null)
+			if dec_var is Button:
+				(dec_var as Button).disabled = cur <= min_amt
+			var inc_var: Variant = _assign_inc_buttons.get(tid, null)
+			if inc_var is Button:
+				var at_card_cap: bool = max_amt >= 0 and cur >= max_amt
+				var at_grp_cap: bool = g_max >= 0 and g_sum >= g_max
+				(inc_var as Button).disabled = at_card_cap or at_grp_cap
+		if _assign_confirm_btn != null:
+			_assign_confirm_btn.disabled = not all_valid
+		return
+
 	var total: int = 0
 	for v: Variant in _assign_values.values():
 		total += int(v)

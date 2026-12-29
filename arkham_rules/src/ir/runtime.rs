@@ -160,10 +160,11 @@ enum IrFrame {
         inv_id: String,
         entering_card_id: String,
     },
-    /// Post-Assign damage/horror token write & defeat threshold check (runs AFTER post-Assign `WHEN` window).
+    /// Post-Assign simultaneous damage/horror token write & defeat threshold check
+    /// (runs AFTER ONE combined post-Assign `WHEN` window).
     ApplyDealLegs {
-        kind: Affliction,
-        legs: Vec<(String, i32)>,
+        damage_legs: Vec<(String, i32)>,
+        horror_legs: Vec<(String, i32)>,
         cause_source: String,
         primary: String,
     },
@@ -198,6 +199,12 @@ enum SkillTestRuntimePhase {
     Cleanup,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DealAssignMode {
+    Single(Affliction),
+    Bundled,
+}
+
 #[derive(Clone, Debug)]
 enum PendingSuspension {
     Select {
@@ -215,7 +222,9 @@ enum PendingSuspension {
         entries: BTreeMap<String, HookInvocation>,
     },
     DealAssign {
-        kind: Affliction,
+        mode: DealAssignMode,
+        fixed_damage: Vec<(String, i32)>,
+        fixed_horror: Vec<(String, i32)>,
         cause_source: String,
         primary_target: String,
         request: InteractionRequest,
@@ -725,18 +734,48 @@ impl IrExecState {
                 }
             }
             PendingSuspension::DealAssign {
-                kind,
+                mode,
+                fixed_damage,
+                fixed_horror,
                 cause_source,
                 primary_target,
                 ..
             } => {
                 if let InteractionAnswerPayload::AssignedAmounts { allocations } = &answer.payload {
-                    let legs: Vec<(String, i32)> = allocations
-                        .iter()
-                        .filter(|(_, &v)| v > 0)
-                        .map(|(k, &v)| (k.clone(), v as i32))
-                        .collect();
-                    self.queue_deal_settle(kind, legs, cause_source, primary_target);
+                    let (dmg_legs, hor_legs) = match mode {
+                        DealAssignMode::Single(Affliction::Damage) => {
+                            let legs: Vec<(String, i32)> = allocations
+                                .iter()
+                                .filter(|(_, &v)| v > 0)
+                                .map(|(k, &v)| (k.clone(), v as i32))
+                                .collect();
+                            (legs, fixed_horror)
+                        }
+                        DealAssignMode::Single(Affliction::Horror) => {
+                            let legs: Vec<(String, i32)> = allocations
+                                .iter()
+                                .filter(|(_, &v)| v > 0)
+                                .map(|(k, &v)| (k.clone(), v as i32))
+                                .collect();
+                            (fixed_damage, legs)
+                        }
+                        DealAssignMode::Bundled => {
+                            let mut d = Vec::new();
+                            let mut h = Vec::new();
+                            for (k, &v) in allocations {
+                                if v == 0 {
+                                    continue;
+                                }
+                                if let Some(cid) = k.strip_prefix("damage:") {
+                                    d.push((cid.to_string(), v as i32));
+                                } else if let Some(cid) = k.strip_prefix("horror:") {
+                                    h.push((cid.to_string(), v as i32));
+                                }
+                            }
+                            (d, h)
+                        }
+                    };
+                    self.queue_deal_bundle(dmg_legs, hor_legs, cause_source, primary_target);
                 }
             }
             PendingSuspension::SkillTestCommit { .. } => {
@@ -1335,12 +1374,20 @@ impl IrExecState {
                     );
                 }
                 IrFrame::ApplyDealLegs {
-                    kind,
-                    legs,
+                    damage_legs,
+                    horror_legs,
                     cause_source,
                     primary,
                 } => {
-                    self.settle_deal_legs(snap, defs, corpus, kind, &legs, &cause_source, &primary);
+                    self.settle_deal_bundle(
+                        snap,
+                        defs,
+                        corpus,
+                        &damage_legs,
+                        &horror_legs,
+                        &cause_source,
+                        &primary,
+                    );
                 }
                 IrFrame::ResponseLoop {
                     flow_id,
@@ -1479,6 +1526,107 @@ impl IrExecState {
                 }
             }
             IrStmt::And(a) => {
+                // Canonical Arkham RR "Dealing Damage/Horror":
+                // Simultaneous `And(seq.effect.deal(damage), seq.effect.deal(horror))` to the
+                // same target (e.g. `framework:enemy_attack`, `01150`, `01158`, `01173`, Hard Tablet)
+                // MUST be assigned ONCE together BEFORE any post-Assign `WHEN` reaction (such as
+                // `01521` Guard Dog) and BEFORE either damage or horror tokens are placed!
+                if let (IrStmt::Flow(fl), IrStmt::Flow(fr)) = (&*a.left, &*a.right) {
+                    if fl.flow_id == "seq.effect.deal" && fr.flow_id == "seq.effect.deal" {
+                        let kl = fl.env.get("kind").and_then(Value::as_str).unwrap_or("");
+                        let kr = fr.env.get("kind").and_then(Value::as_str).unwrap_or("");
+                        if (kl == "damage" && kr == "horror")
+                            || (kl == "horror" && kr == "damage")
+                        {
+                            let (dmg_f, hor_f) = if kl == "damage" { (fl, fr) } else { (fr, fl) };
+                            let dmg_t = self
+                                .env
+                                .resolve_arg_with_corpus(
+                                    snap,
+                                    defs,
+                                    Some(corpus),
+                                    dmg_f.env.get("target").unwrap_or(&Value::Null),
+                                )
+                                .as_id_list();
+                            let hor_t = self
+                                .env
+                                .resolve_arg_with_corpus(
+                                    snap,
+                                    defs,
+                                    Some(corpus),
+                                    hor_f.env.get("target").unwrap_or(&Value::Null),
+                                )
+                                .as_id_list();
+                            if dmg_t.len() == 1 && dmg_t == hor_t {
+                                let mut env = BTreeMap::new();
+                                env.insert("_bundled".into(), Value::Bool(true));
+                                env.insert(
+                                    "damage_amount".into(),
+                                    dmg_f
+                                        .env
+                                        .get("amount")
+                                        .cloned()
+                                        .unwrap_or(Value::Number(0.into())),
+                                );
+                                env.insert(
+                                    "horror_amount".into(),
+                                    hor_f
+                                        .env
+                                        .get("amount")
+                                        .cloned()
+                                        .unwrap_or(Value::Number(0.into())),
+                                );
+                                env.insert(
+                                    "direct_damage".into(),
+                                    dmg_f
+                                        .env
+                                        .get("direct")
+                                        .cloned()
+                                        .unwrap_or(Value::Bool(false)),
+                                );
+                                env.insert(
+                                    "direct_horror".into(),
+                                    hor_f
+                                        .env
+                                        .get("direct")
+                                        .cloned()
+                                        .unwrap_or(Value::Bool(false)),
+                                );
+                                if let Some(t) = dmg_f.env.get("target").cloned() {
+                                    env.insert("target".into(), t);
+                                }
+                                if let Some(e) = dmg_f
+                                    .env
+                                    .get("enemy")
+                                    .or_else(|| hor_f.env.get("enemy"))
+                                    .cloned()
+                                {
+                                    env.insert("enemy".into(), e);
+                                }
+                                if let Some(inv) = dmg_f
+                                    .env
+                                    .get("investigator")
+                                    .or_else(|| hor_f.env.get("investigator"))
+                                    .cloned()
+                                {
+                                    env.insert("investigator".into(), inv);
+                                }
+                                self.push_flow(
+                                    snap,
+                                    defs,
+                                    corpus,
+                                    FlowStmt {
+                                        flow_id: "seq.effect.deal".into(),
+                                        env,
+                                        inserts: Vec::new(),
+                                        body: Vec::new(),
+                                    },
+                                );
+                                return;
+                            }
+                        }
+                    }
+                }
                 let mut q = VecDeque::new();
                 q.push_back(*a.left);
                 q.push_back(*a.right);
@@ -1924,29 +2072,37 @@ impl IrExecState {
             if mode_assign {
                 // If assigning cancel shares against a pending `ApplyDealLegs`, cap each target by its leg amount
                 // and preserve exact `damage` vs `horror` resource_kind for UI icons & colors!
-                let pending_deal_info: Option<(Affliction, BTreeMap<String, u32>)> = self
+                let pending_deal_info: Option<(bool, bool, BTreeMap<String, u32>)> = self
                     .frames
                     .iter()
                     .rev()
                     .find_map(|f| match f {
-                        IrFrame::ApplyDealLegs { kind, legs, .. } => Some((
-                            *kind,
-                            legs.iter()
-                                .filter(|(_, a)| *a > 0)
-                                .map(|(tid, a)| (tid.clone(), *a as u32))
-                                .collect(),
-                        )),
+                        IrFrame::ApplyDealLegs {
+                            damage_legs,
+                            horror_legs,
+                            ..
+                        } => {
+                            let mut caps: BTreeMap<String, u32> = BTreeMap::new();
+                            let has_d = damage_legs.iter().any(|(_, a)| *a > 0);
+                            let has_h = horror_legs.iter().any(|(_, a)| *a > 0);
+                            for (tid, a) in damage_legs.iter().chain(horror_legs.iter()) {
+                                if *a > 0 {
+                                    *caps.entry(tid.clone()).or_insert(0) += *a as u32;
+                                }
+                            }
+                            Some((has_d, has_h, caps))
+                        }
                         _ => None,
                     });
                 let pending_leg_caps: BTreeMap<String, u32> = pending_deal_info
                     .as_ref()
-                    .map(|(_, m)| m.clone())
+                    .map(|(_, _, m)| m.clone())
                     .unwrap_or_default();
                 let resource_kind = match sel.bind_key.as_str() {
-                    "cancel_shares" => match pending_deal_info.as_ref().map(|(k, _)| *k) {
-                        Some(Affliction::Horror) => "cancel_horror".to_string(),
-                        Some(Affliction::Damage) => "cancel_damage".to_string(),
-                        None => "cancel_shares".to_string(),
+                    "cancel_shares" => match pending_deal_info.as_ref().map(|(d, h, _)| (*d, *h)) {
+                        Some((false, true)) => "cancel_horror".to_string(),
+                        Some((true, false)) => "cancel_damage".to_string(),
+                        _ => "cancel_shares".to_string(),
                     },
                     "deal_shares" => self
                         .env
@@ -1986,6 +2142,7 @@ impl IrExecState {
                         targets,
                         quantity: qty,
                         optional: sel.optional,
+                        group_totals: BTreeMap::new(),
                     },
                 }
             } else {
@@ -3459,6 +3616,16 @@ impl IrExecState {
                 }
             }
             "seq.effect.deal" => {
+                let is_bundled = self
+                    .env
+                    .step_env
+                    .get("_bundled")
+                    .map(IrVal::as_bool)
+                    .unwrap_or(false);
+                if is_bundled {
+                    self.exec_bundled_deal(snap, defs, corpus, mode);
+                    return;
+                }
                 let kind_str = self
                     .env
                     .step_env
@@ -3597,13 +3764,16 @@ impl IrExecState {
                                 targets: dto_targets,
                                 quantity: QuantitySpec::exact(amount as u32),
                                 optional: false,
+                                group_totals: BTreeMap::new(),
                             },
                         };
                         if mode != AutoChoiceMode::Ask {
                             let seed = self.next_auto_seed(snap, mode);
                             if let Ok(ans) = auto_answer(&req, mode, seed) {
                                 let pend = PendingSuspension::DealAssign {
-                                    kind: affliction,
+                                    mode: DealAssignMode::Single(affliction),
+                                    fixed_damage: Vec::new(),
+                                    fixed_horror: Vec::new(),
                                     cause_source,
                                     primary_target: primary,
                                     request: req,
@@ -3613,7 +3783,9 @@ impl IrExecState {
                             }
                         }
                         self.pending = Some(PendingSuspension::DealAssign {
-                            kind: affliction,
+                            mode: DealAssignMode::Single(affliction),
+                            fixed_damage: Vec::new(),
+                            fixed_horror: Vec::new(),
                             cause_source,
                             primary_target: primary,
                             request: req,
@@ -3622,7 +3794,14 @@ impl IrExecState {
                     }
                 }
                 let legs: Vec<(String, i32)> = targets.into_iter().map(|t| (t, amount)).collect();
-                self.queue_deal_settle(affliction, legs, cause_source, primary);
+                match affliction {
+                    Affliction::Damage => {
+                        self.queue_deal_bundle(legs, Vec::new(), cause_source, primary);
+                    }
+                    Affliction::Horror => {
+                        self.queue_deal_bundle(Vec::new(), legs, cause_source, primary);
+                    }
+                }
             }
             "seq.effect.heal" => {
                 let kind_str = self
@@ -4116,12 +4295,52 @@ impl IrExecState {
                         };
                         let mut total_cancelled = 0i64;
                         for frame in self.frames.iter_mut().rev() {
-                            if let IrFrame::ApplyDealLegs { legs, .. } = frame {
-                                for (tid, amt) in legs.iter_mut() {
-                                    if let Some(&want) = plan_map.get(tid) {
-                                        let cut = (want as i32).min(*amt).max(0);
-                                        *amt -= cut;
-                                        total_cancelled += i64::from(cut);
+                            if let IrFrame::ApplyDealLegs {
+                                damage_legs,
+                                horror_legs,
+                                ..
+                            } = frame
+                            {
+                                for (k, &want) in &plan_map {
+                                    let mut rem = want as i32;
+                                    if rem <= 0 {
+                                        continue;
+                                    }
+                                    if let Some(cid) = k.strip_prefix("damage:") {
+                                        for (tid, amt) in damage_legs.iter_mut() {
+                                            if tid == cid && rem > 0 {
+                                                let cut = rem.min(*amt).max(0);
+                                                *amt -= cut;
+                                                rem -= cut;
+                                                total_cancelled += i64::from(cut);
+                                            }
+                                        }
+                                    } else if let Some(cid) = k.strip_prefix("horror:") {
+                                        for (tid, amt) in horror_legs.iter_mut() {
+                                            if tid == cid && rem > 0 {
+                                                let cut = rem.min(*amt).max(0);
+                                                *amt -= cut;
+                                                rem -= cut;
+                                                total_cancelled += i64::from(cut);
+                                            }
+                                        }
+                                    } else {
+                                        for (tid, amt) in damage_legs.iter_mut() {
+                                            if tid == k && rem > 0 {
+                                                let cut = rem.min(*amt).max(0);
+                                                *amt -= cut;
+                                                rem -= cut;
+                                                total_cancelled += i64::from(cut);
+                                            }
+                                        }
+                                        for (tid, amt) in horror_legs.iter_mut() {
+                                            if tid == k && rem > 0 {
+                                                let cut = rem.min(*amt).max(0);
+                                                *amt -= cut;
+                                                rem -= cut;
+                                                total_cancelled += i64::from(cut);
+                                            }
+                                        }
                                     }
                                 }
                                 break;
@@ -6377,58 +6596,414 @@ impl IrExecState {
         out
     }
 
-    /// Queue canonical post-Assign timing (`WHEN` / 将承, e.g. Guard Dog `01521:reaction:0`)
-    /// followed by actual damage/horror token placement (`ApplyDealLegs`).
-    fn queue_deal_settle(
+    /// Atomic simultaneous Damage + Horror bundle (RR "Dealing Damage/Horror"):
+    /// assigns BOTH damage and horror in ONE step BEFORE any post-Assign `WHEN` reaction
+    /// (`01521` Guard Dog, `01684` I've Had Worse) and BEFORE any damage/horror tokens are placed.
+    fn exec_bundled_deal(
         &mut self,
-        kind: Affliction,
-        legs: Vec<(String, i32)>,
+        snap: &mut Snapshot,
+        defs: &DefinitionTable,
+        corpus: &IrCorpus,
+        mode: AutoChoiceMode,
+    ) {
+        let mut dmg_amt = self
+            .env
+            .step_env
+            .get("damage_amount")
+            .map(IrVal::as_i64)
+            .unwrap_or(0) as i32;
+        let mut hor_amt = self
+            .env
+            .step_env
+            .get("horror_amount")
+            .map(IrVal::as_i64)
+            .unwrap_or(0) as i32;
+        let direct_dmg = self
+            .env
+            .step_env
+            .get("direct_damage")
+            .map(IrVal::as_bool)
+            .unwrap_or(false);
+        let direct_hor = self
+            .env
+            .step_env
+            .get("direct_horror")
+            .map(IrVal::as_bool)
+            .unwrap_or(false);
+        let targets = self
+            .env
+            .step_env
+            .get("target")
+            .map(IrVal::as_id_list)
+            .unwrap_or_default();
+        let cause_source = self.env.source_card_id.clone();
+
+        if targets.is_empty() {
+            return;
+        }
+        let primary = targets[0].clone();
+        if let Some(atk_enemy) = self.env.step_env.get("enemy").and_then(IrVal::as_str) {
+            if dmg_amt > 0 {
+                let b = crate::query::query_stat_for_subject(&snap.data, 0, "attack_damage", atk_enemy);
+                dmg_amt = (dmg_amt + b).max(0);
+            }
+            if hor_amt > 0 {
+                let b = crate::query::query_stat_for_subject(&snap.data, 0, "attack_horror", atk_enemy);
+                hor_amt = (hor_amt + b).max(0);
+            }
+        }
+        dmg_amt = dmg_amt.max(0);
+        hor_amt = hor_amt.max(0);
+        if dmg_amt == 0 && hor_amt == 0 {
+            return;
+        }
+
+        let is_inv = snap
+            .data
+            .board
+            .cards
+            .get(&primary)
+            .is_some_and(|c| c.card_type == CardType::Investigator);
+        if is_inv {
+            let soak_asset_ids: Vec<String> = snap
+                .data
+                .board
+                .regions
+                .values()
+                .filter(|r| r.place == "play_area")
+                .flat_map(|r| r.card_ids.iter())
+                .filter(|cid| {
+                    snap.data.board.cards.get(*cid).is_some_and(|c| {
+                        c.controller_id == primary
+                            && c.card_type != CardType::Investigator
+                            && (card_assign_remaining(snap, defs, cid, Affliction::Damage) > 0
+                                || card_assign_remaining(snap, defs, cid, Affliction::Horror) > 0)
+                    })
+                })
+                .cloned()
+                .collect();
+            for aid in soak_asset_ids {
+                let _ = ensure_host_region(snap, &aid, "tokens");
+            }
+        }
+
+        let dmg_cands = if dmg_amt > 0 && is_inv && !direct_dmg {
+            assign_candidates_direct(snap, defs, &primary, Affliction::Damage, false)
+        } else if dmg_amt > 0 {
+            vec![primary.clone()]
+        } else {
+            Vec::new()
+        };
+        let hor_cands = if hor_amt > 0 && is_inv && !direct_hor {
+            assign_candidates_direct(snap, defs, &primary, Affliction::Horror, false)
+        } else if hor_amt > 0 {
+            vec![primary.clone()]
+        } else {
+            Vec::new()
+        };
+
+        let need_dmg_pi = dmg_amt > 0 && dmg_cands.len() > 1;
+        let need_hor_pi = hor_amt > 0 && hor_cands.len() > 1;
+
+        if need_dmg_pi && need_hor_pi {
+            // ONE combined simultaneous Damage + Horror AssignAmounts PI!
+            let mut dto_targets = Vec::new();
+            for cid in &dmg_cands {
+                let is_i = snap
+                    .data
+                    .board
+                    .cards
+                    .get(cid)
+                    .is_some_and(|c| c.card_type == CardType::Investigator);
+                dto_targets.push(AssignTargetDto {
+                    target_id: format!("damage:{cid}"),
+                    label: cid.clone(),
+                    min_amount: 0,
+                    max_amount: if is_i {
+                        None
+                    } else {
+                        Some(card_assign_remaining(snap, defs, cid, Affliction::Damage).max(0) as u32)
+                    },
+                });
+            }
+            for cid in &hor_cands {
+                let is_i = snap
+                    .data
+                    .board
+                    .cards
+                    .get(cid)
+                    .is_some_and(|c| c.card_type == CardType::Investigator);
+                dto_targets.push(AssignTargetDto {
+                    target_id: format!("horror:{cid}"),
+                    label: cid.clone(),
+                    min_amount: 0,
+                    max_amount: if is_i {
+                        None
+                    } else {
+                        Some(card_assign_remaining(snap, defs, cid, Affliction::Horror).max(0) as u32)
+                    },
+                });
+            }
+            let group_totals = BTreeMap::from([
+                ("damage".to_string(), dmg_amt as u32),
+                ("horror".to_string(), hor_amt as u32),
+            ]);
+            let pi_id = self.alloc_pi_id("deal_assign");
+            let req = InteractionRequest {
+                interaction_id: pi_id,
+                decider_id: primary.clone(),
+                prompt: "assign_damage_and_horror".into(),
+                bind_key: "deal_shares".into(),
+                deadline_ms: None,
+                always_prompt: false,
+                payload: InteractionPayload::AssignAmounts {
+                    resource_kind: "damage_and_horror".into(),
+                    targets: dto_targets,
+                    quantity: QuantitySpec::exact((dmg_amt + hor_amt) as u32),
+                    optional: false,
+                    group_totals,
+                },
+            };
+            if mode != AutoChoiceMode::Ask {
+                let seed = self.next_auto_seed(snap, mode);
+                if let Ok(ans) = auto_answer(&req, mode, seed) {
+                    let pend = PendingSuspension::DealAssign {
+                        mode: DealAssignMode::Bundled,
+                        fixed_damage: Vec::new(),
+                        fixed_horror: Vec::new(),
+                        cause_source,
+                        primary_target: primary,
+                        request: req,
+                    };
+                    self.apply_pending_answer(snap, defs, corpus, pend, &ans);
+                    return;
+                }
+            }
+            self.pending = Some(PendingSuspension::DealAssign {
+                mode: DealAssignMode::Bundled,
+                fixed_damage: Vec::new(),
+                fixed_horror: Vec::new(),
+                cause_source,
+                primary_target: primary,
+                request: req,
+            });
+            return;
+        }
+
+        if need_dmg_pi {
+            let dto_targets: Vec<AssignTargetDto> = dmg_cands
+                .iter()
+                .map(|cid| {
+                    let is_i = snap
+                        .data
+                        .board
+                        .cards
+                        .get(cid)
+                        .is_some_and(|c| c.card_type == CardType::Investigator);
+                    AssignTargetDto {
+                        target_id: cid.clone(),
+                        label: cid.clone(),
+                        min_amount: 0,
+                        max_amount: if is_i {
+                            None
+                        } else {
+                            Some(card_assign_remaining(snap, defs, cid, Affliction::Damage).max(0) as u32)
+                        },
+                    }
+                })
+                .collect();
+            let fixed_horror = if hor_amt > 0 {
+                vec![(primary.clone(), hor_amt)]
+            } else {
+                Vec::new()
+            };
+            let pi_id = self.alloc_pi_id("deal_assign");
+            let req = InteractionRequest {
+                interaction_id: pi_id,
+                decider_id: primary.clone(),
+                prompt: "assign_damage".into(),
+                bind_key: "deal_shares".into(),
+                deadline_ms: None,
+                always_prompt: false,
+                payload: InteractionPayload::AssignAmounts {
+                    resource_kind: "damage".into(),
+                    targets: dto_targets,
+                    quantity: QuantitySpec::exact(dmg_amt as u32),
+                    optional: false,
+                    group_totals: BTreeMap::new(),
+                },
+            };
+            if mode != AutoChoiceMode::Ask {
+                let seed = self.next_auto_seed(snap, mode);
+                if let Ok(ans) = auto_answer(&req, mode, seed) {
+                    let pend = PendingSuspension::DealAssign {
+                        mode: DealAssignMode::Single(Affliction::Damage),
+                        fixed_damage: Vec::new(),
+                        fixed_horror,
+                        cause_source,
+                        primary_target: primary,
+                        request: req,
+                    };
+                    self.apply_pending_answer(snap, defs, corpus, pend, &ans);
+                    return;
+                }
+            }
+            self.pending = Some(PendingSuspension::DealAssign {
+                mode: DealAssignMode::Single(Affliction::Damage),
+                fixed_damage: Vec::new(),
+                fixed_horror,
+                cause_source,
+                primary_target: primary,
+                request: req,
+            });
+            return;
+        }
+
+        if need_hor_pi {
+            let dto_targets: Vec<AssignTargetDto> = hor_cands
+                .iter()
+                .map(|cid| {
+                    let is_i = snap
+                        .data
+                        .board
+                        .cards
+                        .get(cid)
+                        .is_some_and(|c| c.card_type == CardType::Investigator);
+                    AssignTargetDto {
+                        target_id: cid.clone(),
+                        label: cid.clone(),
+                        min_amount: 0,
+                        max_amount: if is_i {
+                            None
+                        } else {
+                            Some(card_assign_remaining(snap, defs, cid, Affliction::Horror).max(0) as u32)
+                        },
+                    }
+                })
+                .collect();
+            let fixed_damage = if dmg_amt > 0 {
+                vec![(primary.clone(), dmg_amt)]
+            } else {
+                Vec::new()
+            };
+            let pi_id = self.alloc_pi_id("deal_assign");
+            let req = InteractionRequest {
+                interaction_id: pi_id,
+                decider_id: primary.clone(),
+                prompt: "assign_horror".into(),
+                bind_key: "deal_shares".into(),
+                deadline_ms: None,
+                always_prompt: false,
+                payload: InteractionPayload::AssignAmounts {
+                    resource_kind: "horror".into(),
+                    targets: dto_targets,
+                    quantity: QuantitySpec::exact(hor_amt as u32),
+                    optional: false,
+                    group_totals: BTreeMap::new(),
+                },
+            };
+            if mode != AutoChoiceMode::Ask {
+                let seed = self.next_auto_seed(snap, mode);
+                if let Ok(ans) = auto_answer(&req, mode, seed) {
+                    let pend = PendingSuspension::DealAssign {
+                        mode: DealAssignMode::Single(Affliction::Horror),
+                        fixed_damage,
+                        fixed_horror: Vec::new(),
+                        cause_source,
+                        primary_target: primary,
+                        request: req,
+                    };
+                    self.apply_pending_answer(snap, defs, corpus, pend, &ans);
+                    return;
+                }
+            }
+            self.pending = Some(PendingSuspension::DealAssign {
+                mode: DealAssignMode::Single(Affliction::Horror),
+                fixed_damage,
+                fixed_horror: Vec::new(),
+                cause_source,
+                primary_target: primary,
+                request: req,
+            });
+            return;
+        }
+
+        let dmg_legs = if dmg_amt > 0 {
+            vec![(primary.clone(), dmg_amt)]
+        } else {
+            Vec::new()
+        };
+        let hor_legs = if hor_amt > 0 {
+            vec![(primary.clone(), hor_amt)]
+        } else {
+            Vec::new()
+        };
+        self.queue_deal_bundle(dmg_legs, hor_legs, cause_source, primary);
+    }
+
+    /// Populate post-Assign `step_env` (`subjects`, `damage_subjects`, `horror_subjects`, `legs`,
+    /// `damage`, `horror`) and schedule ONE combined post-Assign `WHEN` (`simultaneous`) window
+    /// followed by simultaneous damage/horror token placement (`ApplyDealLegs`).
+    fn queue_deal_bundle(
+        &mut self,
+        damage_legs: Vec<(String, i32)>,
+        horror_legs: Vec<(String, i32)>,
         cause_source: String,
         primary: String,
     ) {
-        let assigned_subjects: Vec<IrVal> = legs
+        let dmg_subjects: Vec<IrVal> = damage_legs
             .iter()
             .filter(|(_, amt)| *amt > 0)
             .map(|(tid, _)| IrVal::Str(tid.clone()))
             .collect();
-        let total_amt: i64 = legs
+        let hor_subjects: Vec<IrVal> = horror_legs
+            .iter()
+            .filter(|(_, amt)| *amt > 0)
+            .map(|(tid, _)| IrVal::Str(tid.clone()))
+            .collect();
+        let mut union_seen = BTreeSet::new();
+        let mut union_subjects = Vec::new();
+        for (tid, amt) in damage_legs.iter().chain(horror_legs.iter()) {
+            if *amt > 0 && union_seen.insert(tid.clone()) {
+                union_subjects.push(IrVal::Str(tid.clone()));
+            }
+        }
+        let dmg_total: i64 = damage_legs
             .iter()
             .filter(|(_, amt)| *amt > 0)
             .map(|(_, a)| i64::from(*a))
             .sum();
+        let hor_total: i64 = horror_legs
+            .iter()
+            .filter(|(_, amt)| *amt > 0)
+            .map(|(_, a)| i64::from(*a))
+            .sum();
+
         self.env
             .step_env
-            .insert("subjects".into(), IrVal::List(assigned_subjects.clone()));
+            .insert("damage_subjects".into(), IrVal::List(dmg_subjects));
         self.env
             .step_env
-            .insert("legs".into(), IrVal::List(assigned_subjects));
-        match kind {
-            Affliction::Damage => {
-                self.env
-                    .step_env
-                    .insert("damage".into(), IrVal::Int(total_amt));
-                self.env
-                    .step_env
-                    .entry("horror".into())
-                    .or_insert(IrVal::Int(0));
-            }
-            Affliction::Horror => {
-                self.env
-                    .step_env
-                    .insert("horror".into(), IrVal::Int(total_amt));
-                self.env
-                    .step_env
-                    .entry("damage".into())
-                    .or_insert(IrVal::Int(0));
-            }
-        }
+            .insert("horror_subjects".into(), IrVal::List(hor_subjects));
+        self.env
+            .step_env
+            .insert("subjects".into(), IrVal::List(union_subjects.clone()));
+        self.env
+            .step_env
+            .insert("legs".into(), IrVal::List(union_subjects));
+        self.env
+            .step_env
+            .insert("damage".into(), IrVal::Int(dmg_total));
+        self.env
+            .step_env
+            .insert("horror".into(), IrVal::Int(hor_total));
         self.frames.push(IrFrame::ApplyDealLegs {
-            kind,
-            legs,
+            damage_legs,
+            horror_legs,
             cause_source,
             primary,
         });
-        if total_amt > 0 && !self.dry_run_mode {
+        if (dmg_total + hor_total) > 0 && !self.dry_run_mode {
             self.frames.push(IrFrame::ResponseLoop {
                 flow_id: "seq.effect.deal".into(),
                 step: None,
@@ -6440,81 +7015,127 @@ impl IrExecState {
         }
     }
 
-    fn settle_deal_legs(
+    #[allow(clippy::too_many_arguments)]
+    fn settle_deal_bundle(
         &mut self,
         snap: &mut Snapshot,
         defs: &DefinitionTable,
         corpus: &IrCorpus,
-        kind: Affliction,
-        legs: &[(String, i32)],
+        damage_legs: &[(String, i32)],
+        horror_legs: &[(String, i32)],
         cause_source: &str,
         _primary: &str,
     ) {
-        let tok = match kind {
-            Affliction::Damage => "damage",
-            Affliction::Horror => "horror",
-        };
-        let mut defeated_cards = Vec::new();
-        for (target_id, amount) in legs {
+        let mut touched_order: Vec<String> = Vec::new();
+        let mut touched_set: BTreeSet<String> = BTreeSet::new();
+        let mut applied_dmg_subjs: Vec<IrVal> = Vec::new();
+        let mut applied_hor_subjs: Vec<IrVal> = Vec::new();
+        let mut applied_dmg_total = 0i64;
+        let mut applied_hor_total = 0i64;
+
+        // 1. Place ALL non-cancelled damage AND horror tokens simultaneously BEFORE defeat checks!
+        for (target_id, amount) in damage_legs {
             if *amount <= 0 {
                 continue;
             }
-            if transfer_marker_world(snap, tok, *amount, TOKEN_SUPPLY, target_id) {
+            if transfer_marker_world(snap, "damage", *amount, TOKEN_SUPPLY, target_id) {
                 self.last_created = true;
-                self.trace.push(format!("deal:{tok}x{amount}->{target_id}"));
-                let kind_zh = if tok == "horror" { "恐惧" } else { "伤害" };
+                applied_dmg_total += i64::from(*amount);
+                applied_dmg_subjs.push(IrVal::Str(target_id.clone()));
+                self.trace.push(format!("deal:damagex{amount}->{target_id}"));
                 let t_tag = card_code_tag(snap, target_id);
-                self.push_log(snap, format!("对 {t_tag} 造成 {amount} 点{kind_zh}"));
-                // Check defeat threshold for enemies/assets
-                if let Some(card) = snap.data.board.cards.get(target_id) {
-                    if let Some(profile) = defs.get(&card.definition_id) {
-                        let dmg = snap.token_on_card(target_id, "damage");
-                        let hor = snap.token_on_card(target_id, "horror");
-                        let hit_h = profile.health > 0
-                            && dmg
-                                >= effective_health_with_constants(
-                                    snap,
-                                    defs,
-                                    corpus,
-                                    target_id,
-                                    profile.health,
-                                );
-                        let hit_s = profile.sanity > 0
-                            && hor
-                                >= effective_sanity_with_constants(
-                                    snap,
-                                    defs,
-                                    corpus,
-                                    target_id,
-                                    profile.sanity,
-                                );
-                        if hit_h || hit_s {
-                            if card.card_type == CardType::Investigator {
-                                snap.data.facts.chronicle.log.push(LogEntry {
-                                    text: format!(
-                                        "{} 被击败（伤害 {dmg} / 恐惧 {hor}）！",
-                                        profile.title
-                                    ),
-                                    round: snap.data.framework.round,
-                                });
-                                self.push_flow(
-                                    snap,
-                                    defs,
-                                    corpus,
-                                    FlowStmt {
-                                        flow_id: "seq.investigator.eliminate".into(),
-                                        env: BTreeMap::from([
-                                            ("investigator".into(), Value::String(target_id.clone())),
-                                            ("subject".into(), Value::String(target_id.clone())),
-                                            ("reason".into(), Value::String("defeated".into())),
-                                        ]),
-                                        inserts: Vec::new(),
-                                        body: Vec::new(),
-                                    },
-                                );
-                            } else {
-                                defeated_cards.push(target_id.clone());
-                            }
+                self.push_log(snap, format!("对 {t_tag} 造成 {amount} 点伤害"));
+                if touched_set.insert(target_id.clone()) {
+                    touched_order.push(target_id.clone());
+                }
+            }
+        }
+        for (target_id, amount) in horror_legs {
+            if *amount <= 0 {
+                continue;
+            }
+            if transfer_marker_world(snap, "horror", *amount, TOKEN_SUPPLY, target_id) {
+                self.last_created = true;
+                applied_hor_total += i64::from(*amount);
+                applied_hor_subjs.push(IrVal::Str(target_id.clone()));
+                self.trace.push(format!("deal:horrorx{amount}->{target_id}"));
+                let t_tag = card_code_tag(snap, target_id);
+                self.push_log(snap, format!("对 {t_tag} 造成 {amount} 点恐惧"));
+                if touched_set.insert(target_id.clone()) {
+                    touched_order.push(target_id.clone());
+                }
+            }
+        }
+
+        // Refresh `step_env` with actually applied (post-cancel) totals/subjects for `AFTER` reactions!
+        let applied_union: Vec<IrVal> = touched_order.iter().cloned().map(IrVal::Str).collect();
+        self.env
+            .step_env
+            .insert("damage_subjects".into(), IrVal::List(applied_dmg_subjs));
+        self.env
+            .step_env
+            .insert("horror_subjects".into(), IrVal::List(applied_hor_subjs));
+        self.env
+            .step_env
+            .insert("subjects".into(), IrVal::List(applied_union));
+        self.env
+            .step_env
+            .insert("damage".into(), IrVal::Int(applied_dmg_total));
+        self.env
+            .step_env
+            .insert("horror".into(), IrVal::Int(applied_hor_total));
+
+        // 2. Check defeat thresholds ONCE per affected card after BOTH damage & horror are placed.
+        let mut defeated_cards = Vec::new();
+        for target_id in &touched_order {
+            if let Some(card) = snap.data.board.cards.get(target_id) {
+                if let Some(profile) = defs.get(&card.definition_id) {
+                    let dmg = snap.token_on_card(target_id, "damage");
+                    let hor = snap.token_on_card(target_id, "horror");
+                    let hit_h = profile.health > 0
+                        && dmg
+                            >= effective_health_with_constants(
+                                snap,
+                                defs,
+                                corpus,
+                                target_id,
+                                profile.health,
+                            );
+                    let hit_s = profile.sanity > 0
+                        && hor
+                            >= effective_sanity_with_constants(
+                                snap,
+                                defs,
+                                corpus,
+                                target_id,
+                                profile.sanity,
+                            );
+                    if hit_h || hit_s {
+                        if card.card_type == CardType::Investigator {
+                            snap.data.facts.chronicle.log.push(LogEntry {
+                                text: format!(
+                                    "{} 被击败（伤害 {dmg} / 恐惧 {hor}）！",
+                                    profile.title
+                                ),
+                                round: snap.data.framework.round,
+                            });
+                            self.push_flow(
+                                snap,
+                                defs,
+                                corpus,
+                                FlowStmt {
+                                    flow_id: "seq.investigator.eliminate".into(),
+                                    env: BTreeMap::from([
+                                        ("investigator".into(), Value::String(target_id.clone())),
+                                        ("subject".into(), Value::String(target_id.clone())),
+                                        ("reason".into(), Value::String("defeated".into())),
+                                    ]),
+                                    inserts: Vec::new(),
+                                    body: Vec::new(),
+                                },
+                            );
+                        } else {
+                            defeated_cards.push(target_id.clone());
                         }
                     }
                 }
@@ -7064,6 +7685,23 @@ impl IrExecState {
                 let host = card_bearer_host(snap, &source_card_id);
                 if !host.is_empty() {
                     test_env.triggerer_id = host;
+                }
+                // In simultaneous Damage+Horror bundles (`seq.effect.deal`), disambiguate `step.subjects`
+                // per affliction when a hook checks strictly `step.damage` (e.g. `01521` Guard Dog)
+                // or strictly `step.horror` (e.g. `01504` Agnes Baker, `01599`) so taking only horror
+                // on Guard Dog never false-triggers a damage-only reaction!
+                if flow_id == "seq.effect.deal" {
+                    let checks_dmg = expr_mentions_step_key(&ab.condition, "damage");
+                    let checks_hor = expr_mentions_step_key(&ab.condition, "horror");
+                    if checks_dmg && !checks_hor {
+                        if let Some(ds) = test_env.step_env.get("damage_subjects").cloned() {
+                            test_env.step_env.insert("subjects".into(), ds);
+                        }
+                    } else if checks_hor && !checks_dmg {
+                        if let Some(hs) = test_env.step_env.get("horror_subjects").cloned() {
+                            test_env.step_env.insert("subjects".into(), hs);
+                        }
+                    }
                 }
                 if eval_expr_with_corpus(snap, defs, Some(corpus), &test_env, &ab.condition)
                     .as_bool()
@@ -8581,4 +9219,18 @@ pub fn record_limit_use_in_snap(snap: &mut Snapshot, ab: &IrAbility, source_card
             ..crate::world::LimitCounter::default()
         });
     entry.used += 1;
+}
+
+/// True iff an IR condition JSON expression references `{"step": "<key>"}`.
+fn expr_mentions_step_key(v: &Value, key: &str) -> bool {
+    match v {
+        Value::Object(map) => {
+            if map.get("step").and_then(Value::as_str) == Some(key) {
+                return true;
+            }
+            map.values().any(|child| expr_mentions_step_key(child, key))
+        }
+        Value::Array(arr) => arr.iter().any(|child| expr_mentions_step_key(child, key)),
+        _ => false,
+    }
 }

@@ -441,6 +441,7 @@ pub fn from_amount_plan(
             targets,
             quantity,
             optional: false,
+            group_totals: std::collections::BTreeMap::new(),
         },
     }
 }
@@ -500,6 +501,7 @@ pub fn from_pay_contrib_request(
             targets,
             quantity,
             optional: false,
+            group_totals: std::collections::BTreeMap::new(),
         },
     }
 }
