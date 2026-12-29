@@ -191,8 +191,8 @@ func open_for_card(
 	)
 	_ctx_vbox.add_child(inspect_btn)
 
-	if TabletopCatalog.is_double_sided(definition_id):
-		var flip_lbl: String = "↻ 翻转查看正面 (A)" if back_face else "↻ 翻转查看背面 (B)"
+	if TabletopCatalog.can_player_flip(definition_id, card_id, view_state):
+		var flip_lbl: String = "↻ 翻转查看正面" if back_face else "↻ 翻转查看背面"
 		var flip_btn: Button = _make_menu_btn(
 			flip_lbl,
 			Color(0.20, 0.16, 0.26),
@@ -298,8 +298,11 @@ func _refresh_inspector_contents() -> void:
 	meta_parts.append(TabletopCatalog.card_type_label(_insp_def_id, raw_type))
 	if place != "":
 		meta_parts.append(TabletopCatalog.zone_label(place))
-	if TabletopCatalog.is_double_sided(_insp_def_id):
-		meta_parts.append("背面 (B)" if _insp_back else "正面 (A)")
+	var can_flip: bool = TabletopCatalog.can_player_flip(_insp_def_id, _insp_card_id, _insp_view)
+	if raw_type == "location":
+		meta_parts.append("未揭示面" if _insp_back else "已揭示面")
+	elif can_flip:
+		meta_parts.append("背面" if _insp_back else "正面")
 	if bool(cinfo.get("exhausted", false)):
 		meta_parts.append("已横置")
 	_insp_meta_lbl.text = " · ".join(meta_parts)
@@ -330,10 +333,9 @@ func _refresh_inspector_contents() -> void:
 
 	_insp_body_rt.text = "\n".join(lines) if not lines.is_empty() else "（无额外规则文本）"
 
-	var dbl: bool = TabletopCatalog.is_double_sided(_insp_def_id)
-	_insp_flip_btn.visible = dbl
-	if dbl:
-		_insp_flip_btn.text = "↻ 翻转至正面 (A)" if _insp_back else "↻ 翻转至背面 (B)"
+	_insp_flip_btn.visible = can_flip
+	if can_flip:
+		_insp_flip_btn.text = "↻ 翻转至正面" if _insp_back else "↻ 翻转至背面"
 
 	_clear_children(_insp_actions_flow)
 	for act: Dictionary in _insp_legal_actions:
@@ -475,8 +477,10 @@ func _build_inspector_modal() -> void:
 	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(badge)
 
-	_insp_flip_btn = _make_menu_btn("↻ 翻转至背面 (B)", Color(0.22, 0.17, 0.30), Color(0.72, 0.56, 0.90), true)
+	_insp_flip_btn = _make_menu_btn("↻ 翻转至背面", Color(0.22, 0.17, 0.30), Color(0.72, 0.56, 0.90), true)
 	_insp_flip_btn.pressed.connect(func() -> void:
+		if not TabletopCatalog.can_player_flip(_insp_def_id, _insp_card_id, _insp_view):
+			return
 		_insp_back = not _insp_back
 		var tw: Tween = create_tween().set_trans(Tween.TRANS_SINE)
 		_insp_art_frame.pivot_offset = _insp_art_frame.size * 0.5

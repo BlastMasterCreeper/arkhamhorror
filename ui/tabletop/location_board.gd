@@ -384,7 +384,7 @@ func _rebuild_board() -> void:
 				ow.set_corner_badges(
 					"",
 					Color(0.42, 0.12, 0.14, 0.96),
-					("HP %d/%d" % [rem_hp, max_hp]) if max_hp > 0 else "",
+					("[health] %d/%d" % [rem_hp, max_hp]) if max_hp > 0 else "",
 					Color(0.48, 0.14, 0.16, 0.96),
 					"skull"
 				)

@@ -797,7 +797,7 @@ func _build_chaos_reveal_modal() -> void:
 	var hdr_title: String = "%s · %s检定" % [test_zh, skill_zh]
 	if src_title != "" and src_title != src_cid:
 		hdr_title += "（%s）" % src_title
-	_build_header_strip("ST.3 揭示混乱标记", hdr_title, "", false)
+	_build_header_strip("揭示混乱标记", hdr_title, "", false)
 
 	var stage: HBoxContainer = HBoxContainer.new()
 	stage.add_theme_constant_override("separation", 24)
@@ -945,7 +945,7 @@ func _build_chaos_reveal_modal() -> void:
 		var dd_s: String = "+ %d" % d_delta_sum if d_delta_sum > 0 else "- %d" % absi(d_delta_sum)
 		diff_eq_txt += " [color=#96a4b4](基础 %d %s)[/color]" % [base_diff_rev, dd_s]
 	var eq_str: String = "  +  ".join(parts)
-	eq_str += "\n总计 [b][font_size=18]%d[/font_size][/b]   VS   %s" % [modified, diff_eq_txt]
+	eq_str += "\n总计 [b][font_size=18]%d[/font_size][/b]   对比   %s" % [modified, diff_eq_txt]
 	eq_rt.text = eq_str
 	eq_vbox.add_child(eq_rt)
 
@@ -1120,7 +1120,7 @@ func _build_mulligan_modal(payload: Dictionary) -> void:
 
 	_build_header_strip(
 		"起手调度",
-		"检查你的 5 张起手牌（Mulligan）",
+		"检查你的 5 张起始手牌",
 		"点击想要换掉的卡牌（标记金色「↻ 重抽」），重抽等量新牌后洗回牌堆；也可直接保留全部手牌进入第 1 回合。"
 	)
 
@@ -1212,7 +1212,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 
 	if is_encounter_test:
 		_build_header_strip(
-			"遭遇显现 · ST.2",
+			"遭遇显现 · 投入卡牌",
 			"%s · %s检定" % [TabletopCatalog.card_title(src_def, src_cid), skill_name],
 			"点击下方手牌即可横向勾选投入图标（悬停卡面可看完整译文）。"
 		)
@@ -1221,7 +1221,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 		if src_def != "" and src_type != "investigator":
 			src_suffix = "（%s）" % TabletopCatalog.card_title(src_def, src_cid)
 		_build_header_strip(
-			"技能检定 · ST.2",
+			"技能检定 · 投入卡牌",
 			"%s · %s检定%s" % [test_zh, skill_name, src_suffix],
 			"点击下方手牌投入匹配或万能图标；悬停任意卡面可查看完整效果。"
 		)
@@ -1521,7 +1521,7 @@ func _refresh_skill_test_equation() -> void:
 		diff_txt += " [color=#94a3b8](基础 %d %s)[/color]" % [base_diff, dm_s]
 
 	if _st_equation_label != null:
-		_st_equation_label.text = "[center]%s %s：基础 [b]%d[/b]  +  修正 %s  +  投入 %s  =  [b][font_size=17]%d[/font_size][/b]    VS    %s    （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
+		_st_equation_label.text = "[center]%s %s：基础 [b]%d[/b]  +  修正 %s  +  投入 %s  =  [b][font_size=17]%d[/font_size][/b]    对比    %s    （余量 [color=%s][b]%s[/b][/color]）[/center]" % [
 			skill_icon, skill_name, printed_base, mod_txt, commit_txt, total_val, diff_txt, delta_col, sign_s
 		]
 	if _st_detail_label != null:
@@ -1987,7 +1987,7 @@ func _build_response_banner(payload: Dictionary) -> void:
 		r_rt.scroll_active = false
 		r_rt.add_theme_font_size_override("normal_font_size", 12)
 		var r_total: int = int(st_r.get("modified_skill", maxi(0, r_pbase + r_mod_tot + r_commit_tot)))
-		var r_head: String = "%s 当前检定：总计 [b]%d[/b]  VS  难度 [b]%d[/b]\n" % [ArkhamIcons.bb(r_skill, 15), r_total, r_diff]
+		var r_head: String = "%s 当前检定：总计 [b]%d[/b]  对比  难度 [b]%d[/b]\n" % [ArkhamIcons.bb(r_skill, 15), r_total, r_diff]
 		r_rt.text = r_head + _format_skill_test_detail_bb(
 			r_inv, r_skill, r_kind, r_pbase, r_mods, r_bdiff, r_diff, r_dtgt, r_dmods, r_ci, "无"
 		)
@@ -2034,9 +2034,9 @@ func _build_response_banner(payload: Dictionary) -> void:
 		item_box.add_child(btn)
 
 	if bool(payload.get("can_pass", true)):
-		var pass_btn: Button = _styled_button("放弃响应（Pass）", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
+		var pass_btn: Button = _styled_button("放弃响应", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
 		pass_btn.custom_minimum_size = Vector2(180, 36)
-		_register_armed_option(pass_btn, "rw:__pass__", "放弃响应（Pass）", {"kind": "response_window_choice", "entry_id": null})
+		_register_armed_option(pass_btn, "rw:__pass__", "放弃响应", {"kind": "response_window_choice", "entry_id": null})
 		row.add_child(pass_btn)
 
 	_add_armed_confirm_footer("✓ 确认执行所选响应")
@@ -2203,8 +2203,8 @@ func _build_generic_window_modal(prompt: String, payload: Dictionary, is_respons
 		_register_armed_option(btn, "gw:" + eid, title, {"kind": ans_kind, "entry_id": eid})
 		_modal_vbox.add_child(btn)
 	if bool(payload.get("can_pass", true)):
-		var pass_btn: Button = _styled_button("结束窗口（Pass）", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
-		_register_armed_option(pass_btn, "gw:__pass__", "结束窗口（Pass）", {"kind": ans_kind, "entry_id": null})
+		var pass_btn: Button = _styled_button("跳过窗口", Color(0.18, 0.20, 0.26), Color(0.48, 0.52, 0.62))
+		_register_armed_option(pass_btn, "gw:__pass__", "跳过窗口", {"kind": ans_kind, "entry_id": null})
 		_modal_vbox.add_child(pass_btn)
 	_add_armed_confirm_footer("✓ 确认执行")
 

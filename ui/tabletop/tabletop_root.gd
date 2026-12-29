@@ -390,7 +390,7 @@ func _build_tabletop_ui() -> void:
 	story_v.add_theme_constant_override("separation", 8)
 	story_scroll.add_child(story_v)
 
-	story_v.add_child(_mini_section("密谋与场景（右键检视 / 翻面）"))
+	story_v.add_child(_mini_section("密谋与场景（右键检视）"))
 
 	_agenda_host = VBoxContainer.new()
 	_agenda_host.add_theme_constant_override("separation", 4)
@@ -1050,7 +1050,7 @@ func _render_top_hud() -> void:
 			Color(0.11, 0.21, 0.22),
 			Color(0.38, 0.76, 0.80),
 			"🔒 存档固定",
-			"当前模式：存档固定乱数（严防 SL）\n本局种子：%d · 已消耗 %d 次乱数\n点击切换为完全随机。" % [rng_seed_val, rng_cur]
+			"当前模式：存档固定乱数（撤回后乱数序列保持不变）\n本局种子：%d · 已消耗 %d 次乱数\n点击切换为完全随机。" % [rng_seed_val, rng_cur]
 		)
 
 	var u_depth: int = int(_view_state.get("undo_depth", 0))
@@ -1327,7 +1327,7 @@ func _render_player_cockpit() -> void:
 			ew.set_corner_badges(
 				"",
 				Color(0.42, 0.12, 0.14, 0.96),
-				("HP %d/%d" % [rem_hp, emax]) if emax > 0 else "",
+				("[health] %d/%d" % [rem_hp, emax]) if emax > 0 else "",
 				Color(0.48, 0.14, 0.16, 0.96),
 				"skull"
 			)
@@ -1591,7 +1591,7 @@ func _render_chronicle_and_audit() -> void:
 	var rng_m: String = str(_view_state.get("rng_mode", "fixed_per_save"))
 	var rng_seed_val: int = int(_view_state.get("rng_seed", 0))
 	var rng_cur: int = int(_view_state.get("rng_cursor", 0))
-	var mode_zh: String = "完全随机" if rng_m == "full_random" else "存档固定乱数（严防 SL）"
+	var mode_zh: String = "完全随机" if rng_m == "full_random" else "存档固定乱数"
 	log_lines.append("[b]— 随机系统 —[/b]")
 	log_lines.append("• 模式：[color=#70d8e0]%s[/color] · 种子 [color=#f0d070]%d[/color] · 指针 #%d" % [mode_zh, rng_seed_val, rng_cur])
 	log_lines.append("\n[b]— 剧本战报 —[/b]")
@@ -2330,7 +2330,7 @@ func _on_toggle_rng_mode_pressed() -> void:
 		if next_mode == "full_random":
 			_set_status("已切换为「完全随机」：每次结算实时重掷", Color(0.84, 0.66, 0.96))
 		else:
-			_set_status("已切换为「存档固定乱数」：严防 SL", Color(0.54, 0.88, 0.92))
+			_set_status("已切换为「存档固定乱数」：撤回后乱数保持不变", Color(0.54, 0.88, 0.92))
 		_refresh_view(false)
 
 
@@ -2554,7 +2554,7 @@ func _compact_test_plain(raw: String, ok: bool) -> String:
 	c = c.replace("总计 ", "")
 	c = c.replace("难度 ", "")
 	c = c.replace("[elder_sign]", "[旧印]").replace("[eldersign]", "[旧印]")
-	c = c.replace("[auto_fail]", "[触手]").replace("[autofail]", "[触手]")
+	c = c.replace("[auto_fail]", "[自动失败]").replace("[autofail]", "[自动失败]")
 	c = c.replace("[skull]", "[骷髅]").replace("[cultist]", "[异教徒]")
 	c = c.replace("[tablet]", "[石板]").replace("[elder_thing]", "[古神]")
 	return icon + c

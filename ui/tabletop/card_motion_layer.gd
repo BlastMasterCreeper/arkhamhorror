@@ -317,7 +317,7 @@ func animate_after_refresh(
 		var old_dmg: int = int(((_prev_cards[cid] as Dictionary).get("tokens", {}) as Dictionary).get("damage", 0))
 		var new_dmg: int = int((new_c.get("tokens", {}) as Dictionary).get("damage", 0))
 		if new_dmg > old_dmg and new_rects.has(cid):
-			_spawn_delta_popup("-%d HP" % (new_dmg - old_dmg), new_rects[cid] as Rect2, Color(0.98, 0.44, 0.34), "damage")
+			_spawn_delta_popup("+%d 伤害" % (new_dmg - old_dmg), new_rects[cid] as Rect2, Color(0.98, 0.44, 0.34), "damage")
 
 
 func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:

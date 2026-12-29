@@ -84,14 +84,15 @@ func show_preview(
 	var raw_type: String = str(card_info.get("card_type", ""))
 	var place: String = str(card_info.get("place", ""))
 	var exhausted: bool = bool(card_info.get("exhausted", false))
-	var face_str: String = "背面 (B)" if back_face else "正面 (A)"
-
+	var can_flip: bool = TabletopCatalog.can_player_flip(definition_id, card_id, view_state)
 	var meta_parts: PackedStringArray = PackedStringArray()
 	meta_parts.append(TabletopCatalog.card_type_label(definition_id, raw_type))
 	if place != "":
 		meta_parts.append(TabletopCatalog.zone_label(place))
-	if TabletopCatalog.is_double_sided(definition_id):
-		meta_parts.append(face_str)
+	if raw_type == "location":
+		meta_parts.append("未揭示面" if back_face else "已揭示面")
+	elif can_flip:
+		meta_parts.append("背面" if back_face else "正面")
 	if exhausted:
 		meta_parts.append("已横置")
 	_meta_lbl.text = " · ".join(meta_parts)
@@ -120,7 +121,7 @@ func show_preview(
 			body_lines.append("\n[color=#f0cf72][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
 	_body_lbl.text = "\n".join(body_lines)
-	_hint_lbl.text = "提示：右键卡牌可打开操作菜单、放大检视或翻面" if TabletopCatalog.is_double_sided(definition_id) else "提示：右键卡牌可打开操作菜单与放大检视"
+	_hint_lbl.text = "提示：右键卡牌可打开操作菜单、放大检视或翻面" if can_flip else "提示：右键卡牌可打开操作菜单与放大检视"
 	_hint_lbl.visible = true
 
 	visible = true
@@ -141,7 +142,7 @@ func show_preview(
 
 
 func toggle_face_if_visible(view_state: Dictionary) -> void:
-	if not visible or _current_def_id == "" or not TabletopCatalog.is_double_sided(_current_def_id):
+	if not visible or _current_def_id == "" or not TabletopCatalog.can_player_flip(_current_def_id, _current_card_id, view_state):
 		return
 	var cur_rect: Rect2 = Rect2(_root_panel.position, Vector2(10, 10))
 	show_preview(_current_card_id, _current_def_id, not _current_back, cur_rect, view_state)

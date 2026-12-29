@@ -530,9 +530,9 @@ const PROMPT_LABELS: Dictionary = {
 	"slot_exact_cover": "槽位超占 · 选择弃置支援",
 	"discard_to_limit": "手牌超限 · 弃牌至 8 张",
 	"attack_order": "敌军阶段 · 选择率先攻击的敌人",
-	"mulligan_cards": "起始手牌调度（Mulligan）",
-	"commit_cards": "技能检定 · 投入手牌（ST.2）",
-	"chaos_token_reveal": "揭示混乱标记（ST.3）",
+	"mulligan_cards": "起始手牌调度",
+	"commit_cards": "技能检定 · 投入手牌",
+	"chaos_token_reveal": "揭示混乱标记",
 	"picked_enemy": "选择目标敌人",
 	"picked_asset": "地窖寒风 · 选择弃置的支援",
 	"advance_choice": "场景推进确认",
@@ -640,6 +640,31 @@ static func is_double_sided(definition_id: String) -> bool:
 		var zh: Dictionary = CardTextCatalog.zh_entry(StringName(definition_id))
 		return zh.has("back_text") or zh.has("back_name") or zh.has("back_flavor")
 	return false
+
+
+## 是否允许玩家手动翻面查阅另一面（严格遵守官方规则）：
+## - 场景（act）与密谋（agenda）的背面属于未公开剧情，禁止玩家主动翻阅；
+## - 未揭示地点的已揭示面属于隐藏信息，禁止在揭示前偷看；
+## - 调查员、剧本参考卡与已揭示地点允许自由翻面查阅。
+static func can_player_flip(definition_id: String, card_id: String = "", view_state: Dictionary = {}) -> bool:
+	if not is_double_sided(definition_id):
+		return false
+	var raw_type: String = ""
+	var cards_var: Variant = view_state.get("cards", {})
+	if cards_var is Dictionary and card_id != "" and (cards_var as Dictionary).has(card_id):
+		var cinfo: Dictionary = (cards_var as Dictionary)[card_id] as Dictionary
+		raw_type = str(cinfo.get("card_type", ""))
+	var info: Dictionary = card_info(definition_id)
+	var type_zh: String = str(info.get("type", ""))
+	if raw_type in ["act", "agenda"] or type_zh in ["场景", "密谋"]:
+		return false
+	if raw_type == "location" or type_zh == "地点":
+		var locs_var: Variant = view_state.get("locations", [])
+		if locs_var is Array and card_id != "":
+			for loc_v: Variant in (locs_var as Array):
+				if loc_v is Dictionary and str((loc_v as Dictionary).get("card_id", "")) == card_id:
+					return bool((loc_v as Dictionary).get("revealed", false))
+	return true
 
 
 static func card_accent(definition_id: String) -> Color:
@@ -1053,7 +1078,7 @@ static func timing_label(raw: String) -> String:
 		"after_seq.chaos.reveal":
 			return "揭示混乱标记后"
 		"st2_free_window":
-			return "检定免费触发 / 快速能力窗口（ST.2）"
+			return "检定快速能力窗口"
 		"when_move_card":
 			return "敌人即将进入你所在地点时"
 		"after_seq.investigation_turn_begins":
