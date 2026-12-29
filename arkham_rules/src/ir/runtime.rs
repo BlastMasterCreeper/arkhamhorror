@@ -2313,6 +2313,78 @@ impl IrExecState {
                     }
                 }
             }
+            "seq.effect.lose_resources" => {
+                let lose_all = self
+                    .env
+                    .step_env
+                    .get("all")
+                    .is_some_and(IrVal::as_bool);
+                let requested = self
+                    .env
+                    .step_env
+                    .get("amount")
+                    .map(IrVal::as_i64)
+                    .unwrap_or(0) as i32;
+                let invs = self
+                    .env
+                    .step_env
+                    .get("investigator")
+                    .map(IrVal::as_id_list)
+                    .unwrap_or_else(|| {
+                        vec![self
+                            .env
+                            .resolve_ref(snap, "controller")
+                            .to_memory_string()]
+                    });
+                let mut satisfied_cost = true;
+                for inv in invs {
+                    if inv.is_empty() {
+                        continue;
+                    }
+                    let cur_res = snap
+                        .region_for_place(&inv, "resource_pool")
+                        .or_else(|| {
+                            let owner = snap
+                                .data
+                                .board
+                                .cards
+                                .get(&inv)
+                                .map(|c| c.owner_id.as_str())
+                                .unwrap_or("");
+                            snap.data.board.regions.values().find(|r| {
+                                r.place == "resource_pool"
+                                    && (r.host_card_id == inv
+                                        || r.host_player_id == inv
+                                        || (!owner.is_empty() && r.host_player_id == owner))
+                            })
+                        })
+                        .and_then(|r| r.token_stacks.get("resource").copied())
+                        .unwrap_or(0);
+                    let take = if lose_all {
+                        cur_res
+                    } else {
+                        requested.min(cur_res).max(0)
+                    };
+                    if !lose_all && requested > 0 && cur_res < requested {
+                        satisfied_cost = false;
+                    }
+                    if take > 0 && transfer_marker_world(snap, "resource", take, &inv, TOKEN_SUPPLY)
+                    {
+                        self.last_created = true;
+                        self.trace.push(format!("lose_resources:{inv}-{take}"));
+                        let inv_tag = card_code_tag(snap, &inv);
+                        if lose_all {
+                            self.push_log(snap, format!("{inv_tag} 失去全部 {take} 点资源"));
+                        } else {
+                            self.push_log(snap, format!("{inv_tag} 失去 {take} 点资源"));
+                        }
+                    }
+                }
+                if !satisfied_cost && self.dry_run_checking_costs {
+                    self.dry_run_aborted = true;
+                    self.frames.clear();
+                }
+            }
             "seq.effect.discover_clue" => {
                 let amount = self
                     .env

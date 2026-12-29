@@ -3215,3 +3215,94 @@ fn paced_phase_banners_undo_skips_non_decisions_and_comprehensive_chronicle_log(
         "investigation_action_window"
     );
 }
+
+#[test]
+fn paranoia_01597_01097_revelation_discards_all_resources_and_lose_resources_amount() {
+    let mut session = RulesSession::new();
+    assert_eq!(session.load_ir_canonical_dir(&docs_dir()).unwrap(), 426);
+    let _ = session.init_preset_scenario("the_gathering_full").unwrap();
+
+    // Give Roland 5 starting resources
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.gain_resource",
+            r#"{"amount":5,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            1,
+        )
+        .unwrap();
+    assert_eq!(session.view_state().investigators[0].resources, 5);
+
+    // Put `c_weakness_1` (`01597` Paranoia, duplicate_of `01097`) on top of Roland's deck and draw 1 card
+    {
+        let deck = session
+            .snapshot_mut()
+            .data
+            .board
+            .regions
+            .get_mut("investigator_deck_inv_roland")
+            .unwrap();
+        deck.card_ids.retain(|id| id != "c_weakness_1");
+        deck.card_ids.insert(0, "c_weakness_1".into());
+    }
+    let out = session
+        .trigger_flow_json(
+            "seq.draw",
+            r#"{"amount":1,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            2,
+        )
+        .unwrap();
+    assert!(matches!(out, IrRunOutcome::Done { .. }), "got {out:?}");
+
+    let vs = session.view_state();
+    assert_eq!(
+        vs.investigators[0].resources, 0,
+        "Paranoia (01597/01097) revelation must discard ALL resources (5 -> 0)"
+    );
+    assert_eq!(
+        vs.cards["c_weakness_1"].place, "investigator_discard",
+        "Paranoia must be discarded to investigator_discard after revelation"
+    );
+    assert!(
+        vs.chronicle_log
+            .iter()
+            .any(|e| e.text.contains("失去全部 5 点资源")),
+        "Chronicle log must record losing all 5 resources: {:?}",
+        vs.chronicle_log
+    );
+
+    // Also verify numeric `amount` form of `seq.effect.lose_resources` (including clamping when > current)
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.gain_resource",
+            r#"{"amount":4,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            3,
+        )
+        .unwrap();
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.lose_resources",
+            r#"{"amount":3,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            4,
+        )
+        .unwrap();
+    assert_eq!(session.view_state().investigators[0].resources, 1);
+
+    let _ = session
+        .trigger_flow_json(
+            "seq.effect.lose_resources",
+            r#"{"amount":10,"investigator":"inv_roland"}"#,
+            "",
+            "inv_roland",
+            5,
+        )
+        .unwrap();
+    assert_eq!(session.view_state().investigators[0].resources, 0);
+}
