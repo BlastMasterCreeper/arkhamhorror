@@ -6,8 +6,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{DeckOptionRule, DefinitionTable, PrintedProfile};
-use crate::slot::SlotKind;
+use super::{CharPred, DeckOptionRule, DefinitionTable, PrintedProfile};
+use crate::slot::{SeatFilter, SlotGrantSpec, SlotKind};
 use crate::world::CardType;
 
 impl DefinitionTable {
@@ -91,9 +91,15 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
     }
 
     let text = v.get("text").and_then(Value::as_str).unwrap_or("");
+    let real_text = v
+        .get("real_text")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(text);
     let keywords = parse_keywords_from_text(text);
     let uses = parse_uses_from_text(text);
     let prey = parse_prey_from_text(text);
+    let slot_grants = parse_slot_grants_from_text(real_text);
 
     let mut skills = BTreeMap::new();
     let mut icon_counts = BTreeMap::new();
@@ -205,6 +211,7 @@ pub fn parse_arkhamdb_card(v: &Value) -> PrintedProfile {
         cost,
         uses,
         slots,
+        slot_grants,
         faction_code,
         faction2_code,
         subtype_code,
@@ -262,6 +269,86 @@ pub fn parse_slots_from_str(raw: &str) -> Vec<SlotKind> {
             for _ in 0..count {
                 out.push(k);
             }
+        }
+    }
+    out
+}
+
+/// Parse static extra-slot grants from ArkhamDB English card text, e.g.:
+/// - `"You have 1 additional ally slot."` (`01694` Charisma)
+/// - `"You have 1 additional accessory slot."` (`01695` Relic Hunter)
+/// - `"You have 1 additional arcane slot."` (`01570` Book of Shadows)
+/// - `"You have 2 additional hand slots, which can only be used to hold [[Tome]] assets."` (`01508` Daisy's Tote Bag)
+pub fn parse_slot_grants_from_text(raw: &str) -> Vec<SlotGrantSpec> {
+    let mut out = Vec::new();
+    for line in raw.lines() {
+        for sentence in line.split('.') {
+            let trimmed = sentence.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let Some(pos) = lower.find("you have ") else {
+                continue;
+            };
+            let rest = &lower[pos + "you have ".len()..];
+            let tokens: Vec<&str> = rest.split_whitespace().collect();
+            if tokens.len() < 4 {
+                continue;
+            }
+            let Ok(count) = tokens[0].parse::<usize>() else {
+                continue;
+            };
+            if count == 0 || tokens[1] != "additional" {
+                continue;
+            }
+            let kind = match tokens[2] {
+                "hand" => Some(SlotKind::Hand),
+                "arcane" => Some(SlotKind::Arcane),
+                "ally" => Some(SlotKind::Ally),
+                "body" => Some(SlotKind::Body),
+                "accessory" => Some(SlotKind::Accessory),
+                "tarot" => Some(SlotKind::Tarot),
+                _ => None,
+            };
+            let Some(kind) = kind else {
+                continue;
+            };
+            let slot_word = tokens[3].trim_end_matches(|c: char| !c.is_ascii_alphabetic());
+            if slot_word != "slot" && slot_word != "slots" {
+                continue;
+            }
+            let mut restricted_traits = Vec::new();
+            let orig_tail = &trimmed[pos..];
+            if lower[pos..].contains("which can only be used to hold") {
+                let mut scan = orig_tail;
+                while let Some(open) = scan.find("[[") {
+                    let after_open = &scan[open + 2..];
+                    let Some(close) = after_open.find("]]") else {
+                        break;
+                    };
+                    let tr = after_open[..close].trim();
+                    if !tr.is_empty() {
+                        restricted_traits.push(tr.to_string());
+                    }
+                    scan = &after_open[close + 2..];
+                }
+            }
+            let filter = match restricted_traits.len() {
+                0 => SeatFilter::Any,
+                1 => SeatFilter::trait_named(restricted_traits.remove(0)),
+                _ => SeatFilter::Pred(CharPred::Or(
+                    restricted_traits
+                        .into_iter()
+                        .map(CharPred::Trait)
+                        .collect(),
+                )),
+            };
+            out.push(SlotGrantSpec {
+                kind,
+                count,
+                filter,
+            });
         }
     }
     out
@@ -513,5 +600,43 @@ mod tests {
 
         let act1 = defs.get("01108").unwrap();
         assert_eq!(act1.clue_threshold, Some(2));
+
+        // Verify static extra-slot grants parsed from core_revised.json text!
+        let tote = defs.get("01508").unwrap();
+        assert_eq!(
+            tote.slot_grants,
+            vec![SlotGrantSpec {
+                kind: SlotKind::Hand,
+                count: 2,
+                filter: SeatFilter::trait_named("Tome"),
+            }]
+        );
+        let bos = defs.get("01570").unwrap();
+        assert_eq!(
+            bos.slot_grants,
+            vec![SlotGrantSpec {
+                kind: SlotKind::Arcane,
+                count: 1,
+                filter: SeatFilter::Any,
+            }]
+        );
+        let charisma = defs.get("01694").unwrap();
+        assert_eq!(
+            charisma.slot_grants,
+            vec![SlotGrantSpec {
+                kind: SlotKind::Ally,
+                count: 1,
+                filter: SeatFilter::Any,
+            }]
+        );
+        let relic_hunter = defs.get("01695").unwrap();
+        assert_eq!(
+            relic_hunter.slot_grants,
+            vec![SlotGrantSpec {
+                kind: SlotKind::Accessory,
+                count: 1,
+                filter: SeatFilter::Any,
+            }]
+        );
     }
 }

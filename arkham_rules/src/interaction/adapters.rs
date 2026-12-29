@@ -668,6 +668,14 @@ pub fn from_slot_discard_request(
         .map(|id| entity_dto_from_snapshot(snap, id))
         .collect();
     let default_entity_ids: Vec<String> = req.default_selection.iter().cloned().collect();
+    let quantity = if req.min_cover_size == req.max_cover_size {
+        QuantitySpec::exact(req.min_cover_size.max(1) as u32)
+    } else {
+        QuantitySpec::range(
+            req.min_cover_size.max(1) as u32,
+            Some(req.max_cover_size.max(1) as u32),
+        )
+    };
     InteractionRequest {
         interaction_id: interaction_id.into(),
         decider_id: decider_id.into(),
@@ -677,7 +685,7 @@ pub fn from_slot_discard_request(
         always_prompt: req.requires_prompt,
         payload: InteractionPayload::PickEntities {
             candidates,
-            quantity: QuantitySpec::range(1, Some(req.pool.len().max(1) as u32)),
+            quantity,
             optional: false,
             ordered: false,
             default_entity_ids,
@@ -938,7 +946,8 @@ mod tests {
             defs: &defs,
             blanks: None,
         };
-        // 2 base hand seats already filled by A (1h) + B (1h); entering C (2h) requires discarding BOTH A and B!
+        // 2 base hand seats already filled by A (1h) + B (1h), PLUS unrelated Ally D!
+        // Entering C (2h) requires discarding BOTH A and B — D MUST be excluded from pool!
         let mut board = SlotBoard::with_base_seats();
         board.occupiers.push(SlotOccupier {
             card_id: "A".into(),
@@ -949,6 +958,12 @@ mod tests {
         board.occupiers.push(SlotOccupier {
             card_id: "B".into(),
             need: vec![SlotKind::Hand],
+            can_leave: true,
+            grants: vec![],
+        });
+        board.occupiers.push(SlotOccupier {
+            card_id: "D".into(),
+            need: vec![SlotKind::Ally],
             can_leave: true,
             grants: vec![],
         });
@@ -964,6 +979,9 @@ mod tests {
         let slot_req = offer_slot_discard_choice(&overflow_board, &ctx)
             .unwrap()
             .unwrap();
+        assert_eq!(slot_req.pool, BTreeSet::from(["A".into(), "B".into()]));
+        assert_eq!(slot_req.min_cover_size, 2);
+        assert_eq!(slot_req.max_cover_size, 2);
         let req = from_slot_discard_request("pi_slot", "I1", &snap, &slot_req, None);
 
         // Even though {A, B} is the sole exact cover, always_prompt keeps NeedPlayer under Ask
@@ -972,14 +990,14 @@ mod tests {
             PreflightOutcome::NeedPlayer { .. }
         ));
 
-        // Picking only {A} passes shallow PickEntities range (1..=2) but FAILS core exact_cover!
+        // Picking only {A} fails BOTH exact QuantitySpec(2) AND core exact_cover!
         let partial = InteractionAnswer {
             interaction_id: "pi_slot".into(),
             payload: InteractionAnswerPayload::PickedEntities {
                 entity_ids: vec!["A".into()],
             },
         };
-        assert!(validate_answer(&req, &partial).is_ok());
+        assert!(validate_answer(&req, &partial).is_err());
         assert_eq!(
             validate_slot_discard_answer(&overflow_board, &ctx, &partial),
             Err(SlotSelectionError::NotExactCover)

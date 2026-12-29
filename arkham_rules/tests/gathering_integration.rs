@@ -1447,6 +1447,28 @@ fn unified_constant_play_path_override_branch_immediate_and_select_work_end_to_e
         other => panic!("expected slot_exact_cover PI when 2nd Ally enters play_area, got {other:?}"),
     };
     assert_eq!(slot_pi.prompt, "slot_exact_cover");
+    // 2nd Ally entering over Guard Dog (`c_dog_1`) must list ONLY `c_dog_1` with exact(1)!
+    match &slot_pi.payload {
+        arkham_rules::interaction::InteractionPayload::PickEntities {
+            candidates,
+            quantity,
+            ..
+        } => {
+            let ids: std::collections::BTreeSet<&str> =
+                candidates.iter().map(|c| c.entity_id.as_str()).collect();
+            assert_eq!(
+                ids,
+                std::collections::BTreeSet::from(["c_dog_1"]),
+                "Ally overflow pool must contain ONLY Ally assets (c_dog_1)"
+            );
+            assert_eq!(
+                *quantity,
+                arkham_rules::interaction::QuantitySpec::exact(1),
+                "2nd Ally over 1 Ally must require exact(1) discard"
+            );
+        }
+        other => panic!("expected PickEntities for slot_exact_cover, got {other:?}"),
+    }
     let after_slot = session
         .submit_interaction(InteractionAnswer {
             interaction_id: slot_pi.interaction_id,
@@ -2017,6 +2039,27 @@ fn framework_ir_hunter_retaliate_upkeep_hand_limit_empty_deck_and_slot_overflow(
             .unwrap()
             .card_ids
             .push("c_machete_test".into());
+        // Also place an unrelated Ally (Guard Dog 01521) in play_area to prove Hand overflow
+        // NEVER lists unrelated Ally assets in `slot_exact_cover` candidates!
+        snap.data.board.cards.insert(
+            "c_unrelated_ally_test".into(),
+            arkham_rules::world::Card {
+                id: "c_unrelated_ally_test".into(),
+                definition_id: "01521".into(),
+                card_type: arkham_rules::world::CardType::Asset,
+                owner_id: "P1".into(),
+                controller_id: "inv_roland".into(),
+                face: Face::A,
+                ..arkham_rules::world::Card::default()
+            },
+        );
+        snap.data
+            .board
+            .regions
+            .get_mut("play_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .push("c_unrelated_ally_test".into());
         // Disengage enemies so playing assets doesn't trigger AOO
         snap.data.facts.relations.clear();
         snap.data
@@ -2078,6 +2121,29 @@ fn framework_ir_hunter_retaliate_upkeep_hand_limit_empty_deck_and_slot_overflow(
         other => panic!("expected slot_exact_cover PI on 3rd Hand asset, got {other:?}"),
     };
     assert_eq!(slot_pi.prompt, "slot_exact_cover");
+    // Unrelated Ally (`c_unrelated_ally_test`) MUST NOT appear in Hand overflow candidates,
+    // and `quantity` MUST be exact(1) (not loose range 1..=N)!
+    match &slot_pi.payload {
+        arkham_rules::interaction::InteractionPayload::PickEntities {
+            candidates,
+            quantity,
+            ..
+        } => {
+            let ids: std::collections::BTreeSet<&str> =
+                candidates.iter().map(|c| c.entity_id.as_str()).collect();
+            assert_eq!(
+                ids,
+                std::collections::BTreeSet::from(["c_45_1", "c_45_2"]),
+                "Hand overflow pool must contain ONLY Hand assets (never unrelated Ally)"
+            );
+            assert_eq!(
+                *quantity,
+                arkham_rules::interaction::QuantitySpec::exact(1),
+                "3rd 1-Hand asset over two 1-Hand assets must require exact(1) discard"
+            );
+        }
+        other => panic!("expected PickEntities for slot_exact_cover, got {other:?}"),
+    }
 
     // Non-exact-cover (discarding BOTH .45 Autos when discarding 1 clears overflow) MUST be rejected and keep PI open!
     let bad_slot = session.submit_interaction(InteractionAnswer {
@@ -2109,6 +2175,19 @@ fn framework_ir_hunter_retaliate_upkeep_hand_limit_empty_deck_and_slot_overflow(
     assert_eq!(vs_slot.cards["c_45_1"].place, "investigator_discard");
     assert_eq!(vs_slot.cards["c_45_2"].place, "play_area");
     assert_eq!(vs_slot.cards["c_machete_test"].place, "play_area");
+    assert_eq!(vs_slot.cards["c_unrelated_ally_test"].place, "play_area");
+    // Remove synthetic unrelated Ally before Step 5 so empty-deck horror lands directly on Roland.
+    {
+        let snap = session.snapshot_mut();
+        snap.data
+            .board
+            .regions
+            .get_mut("play_area_inv_roland")
+            .unwrap()
+            .card_ids
+            .retain(|id| id != "c_unrelated_ally_test");
+        snap.data.board.cards.remove("c_unrelated_ally_test");
+    }
 
     // 5. Upkeep 4.5 (`framework:upkeep_4_5`) 8-card hand-size check + Empty Deck Reshuffle Horror (`framework:draw_card`):
     //    Empty investigator deck -> put 9 non-weakness cards in hand and the rest (non-weakness) in discard!

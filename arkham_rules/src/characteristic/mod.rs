@@ -78,6 +78,9 @@ pub struct PrintedProfile {
     pub uses: Option<(String, i32)>,
     /// Printed asset slot icons (e.g. `[Hand]`, `[Hand, Hand]`, `[Ally]`).
     pub slots: Vec<crate::slot::SlotKind>,
+    /// Printed static extra-seat grants (e.g. Daisy's Tote Bag `+2 Tome Hand`,
+    /// Book of Shadows `+1 Arcane`, Charisma `+1 Ally`, Relic Hunter `+1 Accessory`).
+    pub slot_grants: Vec<crate::slot::SlotGrantSpec>,
     /// Printed faction code (`guardian`, `seeker`, `rogue`, `mystic`, `survivor`, `neutral`, `mythos`).
     pub faction_code: String,
     /// Optional secondary faction for multi-class cards.

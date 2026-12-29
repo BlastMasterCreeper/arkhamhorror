@@ -298,11 +298,14 @@ pub use skill_test::{
     PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW, SKILL_VALUE_STAT,
 };
 pub use slot::{
-    board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
-    first_exact_cover, grants_revoked_by, is_assignable, is_overflow, offer_slot_discard_choice,
-    query_slot_need, resolve_slot_discard_choice, slot_need_stat, unrestricted_kind_pressure,
-    validate_discard_selection, with_entering, AssignCtx, SeatFilter, SlotBoard,
-    SlotDiscardChoiceRequest, SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
+    all_exact_covers, board_after_discard, build_board_from_snapshot,
+    build_board_from_snapshot_with_blanks, build_pool, can_confirm, can_select_more,
+    clears_overflow, exact_cover, first_exact_cover, grants_revoked_by, is_assignable,
+    is_kind_assignable, is_overflow, offer_slot_discard_choice, overflowing_kinds,
+    query_slot_need, relevant_kinds, resolve_slot_discard_choice, slot_need_stat,
+    unrestricted_kind_pressure, validate_discard_selection, with_entering, AssignCtx, SeatFilter,
+    SlotBoard, SlotDiscardChoiceRequest, SlotGrantSpec, SlotKind, SlotOccupier, SlotSeat,
+    SlotSelectionError,
 };
 pub use rng::{RngMode, RngState};
 pub use world::{

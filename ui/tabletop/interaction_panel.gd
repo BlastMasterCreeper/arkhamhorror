@@ -1544,7 +1544,15 @@ func _build_generic_pick_entities(prompt: String, payload: Dictionary) -> void:
 
 	var sub_txt: String = "请点击要选择的卡牌实体："
 	if prompt == "slot_exact_cover":
-		sub_txt = "槽位已满 · 请选择最少需要弃置的支援牌以腾出对应槽位："
+		var slot_tags: PackedStringArray = PackedStringArray()
+		for item_var: Variant in cands:
+			if item_var is Dictionary:
+				var s_zh: String = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(str((item_var as Dictionary).get("definition_id", ""))))
+				if s_zh != "" and not slot_tags.has(s_zh):
+					slot_tags.append(s_zh)
+		var slot_prefix: String = ("【%s】" % " / ".join(slot_tags)) if not slot_tags.is_empty() else "槽位"
+		var cnt_hint: String = ("%d 张" % min_n) if min_n == max_n else ("%d ~ %d 张" % [min_n, max_n])
+		sub_txt = "%s已满 · 请选择 %s 要弃置的支援牌（仅列出与超占槽位相关的支援）：" % [slot_prefix, cnt_hint]
 	elif prompt == "discard_to_limit":
 		sub_txt = "维持阶段手牌超过 8 张上限 · 请选择要弃置的多余手牌："
 	_build_header_strip("目标选择", TabletopCatalog.prompt_label(prompt), sub_txt)
@@ -1565,9 +1573,13 @@ func _build_generic_pick_entities(prompt: String, payload: Dictionary) -> void:
 		cw.hover_lift_px = 6.0
 		row.add_child(cw)
 		cw.setup(eid, def_id, _art_cache, Vector2(124, 174), false, true)
+		if prompt == "slot_exact_cover":
+			var slot_lbl: String = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(def_id))
+			if slot_lbl != "":
+				cw.set_corner_badges(slot_lbl, Color(0.28, 0.22, 0.12, 0.94), "", Color.TRANSPARENT)
 		_wire_card_hover(cw)
 		cw.card_clicked.connect(func(_c: String, _d: String) -> void:
-			_toggle_pick_card(eid, min_n, max_n, optional, "✓ 已选", Color(0.18, 0.54, 0.36, 0.96))
+			_toggle_pick_card(eid, min_n, max_n, optional, "✓ 弃置" if prompt == "slot_exact_cover" else "✓ 已选", Color(0.68, 0.20, 0.22, 0.96) if prompt == "slot_exact_cover" else Color(0.18, 0.54, 0.36, 0.96))
 		)
 		_pick_widgets[eid] = cw
 
@@ -1685,8 +1697,16 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 		if cw != null:
 			cw.set_visual_flags(false, Color.WHITE, false, false)
 			var def_id: String = cw.definition_id
-			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
-			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), "", Color.TRANSPARENT)
+			var tl: String = ""
+			var tl_col: Color = Color(0.14, 0.22, 0.34, 0.94)
+			if prompt_s == "commit_cards":
+				tl = "+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)
+			elif prompt_s == "slot_exact_cover":
+				tl = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(def_id))
+				tl_col = Color(0.28, 0.22, 0.12, 0.94)
+			else:
+				tl = TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
+			cw.set_corner_badges(tl, tl_col, "", Color.TRANSPARENT)
 	else:
 		if max_n > 0 and _selected_entities.size() >= max_n:
 			return
@@ -1694,8 +1714,16 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 		if cw != null:
 			cw.set_visual_flags(true, Color(0.98, 0.84, 0.32), true, false)
 			var def_id: String = cw.definition_id
-			var tl: String = ("+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)) if prompt_s == "commit_cards" else TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
-			cw.set_corner_badges(tl, Color(0.14, 0.22, 0.34, 0.94), tag_text, tag_col)
+			var tl: String = ""
+			var tl_col: Color = Color(0.14, 0.22, 0.34, 0.94)
+			if prompt_s == "commit_cards":
+				tl = "+%d" % TabletopCatalog.card_skill_icon_bonus(def_id, test_skill)
+			elif prompt_s == "slot_exact_cover":
+				tl = TabletopCatalog.card_slot_zh(TabletopCatalog.card_slot(def_id))
+				tl_col = Color(0.28, 0.22, 0.12, 0.94)
+			else:
+				tl = TabletopCatalog.card_hand_corner_badge(def_id, raw_type)
+			cw.set_corner_badges(tl, tl_col, tag_text, tag_col)
 
 	var p: String = str(_current_request.get("prompt", ""))
 	if p == "mulligan_cards":
@@ -1706,10 +1734,14 @@ func _toggle_pick_card(eid: String, min_n: int, max_n: int, optional: bool, tag_
 
 func _update_generic_pick_status(min_n: int, max_n: int, optional: bool) -> void:
 	var count: int = _selected_entities.size()
-	var max_txt: String = "不限" if max_n < 0 else str(max_n)
 	var valid: bool = (count == 0 and (optional or min_n == 0)) or (count >= min_n and (max_n < 0 or count <= max_n))
 	if _pick_status_label != null:
-		_pick_status_label.text = "已选 %d 项 · 要求 %d ~ %s" % [count, min_n, max_txt]
+		if max_n < 0:
+			_pick_status_label.text = "已选 %d 项 · 至少 %d 项" % [count, min_n]
+		elif min_n == max_n:
+			_pick_status_label.text = "已选 %d / %d 项" % [count, min_n]
+		else:
+			_pick_status_label.text = "已选 %d 项 · 要求 %d ~ %d 项" % [count, min_n, max_n]
 		_pick_status_label.modulate = Color(0.56, 0.92, 0.66) if valid else Color(0.96, 0.78, 0.40)
 	if _pick_confirm_btn != null:
 		_pick_confirm_btn.disabled = not valid

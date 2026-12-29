@@ -99,6 +99,16 @@ pub struct SlotSeat {
     pub filter: SeatFilter,
 }
 
+/// Printed static extra-seat grant contributed by an asset while in play
+/// (e.g., Daisy's Tote Bag `+2 Tome Hand`, Book of Shadows `+1 Arcane`,
+/// Charisma `+1 Ally`, Relic Hunter `+1 Accessory`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlotGrantSpec {
+    pub kind: SlotKind,
+    pub count: usize,
+    pub filter: SeatFilter,
+}
+
 /// One in-play / threat asset that needs seats (and may grant seats).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotOccupier {
@@ -259,6 +269,72 @@ fn find_assignable(seats: &[SlotSeat], demands: &[Demand], ctx: &AssignCtx<'_>) 
     true
 }
 
+/// True iff every effective slot-need of `kind` can be placed on a matching seat of `kind`.
+pub fn is_kind_assignable(board: &SlotBoard, ctx: &AssignCtx<'_>, kind: SlotKind) -> bool {
+    let seats: Vec<SlotSeat> = board
+        .seats
+        .iter()
+        .filter(|s| s.kind == kind)
+        .cloned()
+        .collect();
+    let demands: Vec<Demand> = demands_for(&board.occupiers, ctx)
+        .into_iter()
+        .filter(|d| d.kind == kind)
+        .collect();
+    find_assignable(&seats, &demands, ctx)
+}
+
+/// Exact set of slot kinds currently overflowing on `board`.
+pub fn overflowing_kinds(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<SlotKind> {
+    ALL_KINDS
+        .into_iter()
+        .filter(|&k| !is_kind_assignable(board, ctx, k))
+        .collect()
+}
+
+fn occupier_effective_kinds(o: &SlotOccupier, ctx: &AssignCtx<'_>) -> BTreeSet<SlotKind> {
+    let mut out = BTreeSet::new();
+    for kind in ALL_KINDS {
+        let printed = o.need.iter().filter(|k| **k == kind).count() as i32;
+        if query_slot_need(ctx.data, &o.card_id, kind, printed) > 0 {
+            out.insert(kind);
+        }
+    }
+    out
+}
+
+/// Overflowing slot kinds plus any slot kind reachable via revoking seats granted by
+/// leaveable occupiers whose demand touches the relevant set.
+///
+/// Every minimal exact cover is mathematically guaranteed to consist strictly of
+/// occupiers whose effective slot demand intersects this set.
+pub fn relevant_kinds(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<SlotKind> {
+    let mut rel = overflowing_kinds(board, ctx);
+    if rel.is_empty() {
+        return rel;
+    }
+    loop {
+        let before = rel.len();
+        for o in &board.occupiers {
+            if !o.can_leave || o.grants.is_empty() {
+                continue;
+            }
+            let eff = occupier_effective_kinds(o, ctx);
+            if eff.iter().any(|k| rel.contains(k)) {
+                for gid in &o.grants {
+                    if let Some(seat) = board.seats.iter().find(|s| s.id == *gid) {
+                        rel.insert(seat.kind);
+                    }
+                }
+            }
+        }
+        if rel.len() == before {
+            break;
+        }
+    }
+    rel
+}
+
 /// True iff every slot-need can be placed on a distinct matching seat (filters honored).
 pub fn is_assignable(board: &SlotBoard, ctx: &AssignCtx<'_>) -> bool {
     find_assignable(&board.seats, &demands_for(&board.occupiers, ctx), ctx)
@@ -338,17 +414,141 @@ pub fn exact_cover(board: &SlotBoard, ctx: &AssignCtx<'_>, ids: &BTreeSet<String
     true
 }
 
-/// Default pool: can_leave occupiers not deferred. If no exact cover exists in that
-/// pool, expand with `deferred ∩ can_leave` (43 §3.3.3).
-pub fn build_pool(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<String> {
+fn search_exact_covers(
+    board: &SlotBoard,
+    ctx: &AssignCtx<'_>,
+    candidates: &BTreeSet<String>,
+    stop_after_first: bool,
+) -> Vec<BTreeSet<String>> {
+    if !is_overflow(board, ctx) {
+        return vec![BTreeSet::new()];
+    }
+    let rel = relevant_kinds(board, ctx);
+    let cards: Vec<String> = board
+        .occupiers
+        .iter()
+        .filter(|o| {
+            o.can_leave
+                && candidates.contains(&o.card_id)
+                && occupier_effective_kinds(o, ctx)
+                    .iter()
+                    .any(|k| rel.contains(k))
+        })
+        .map(|o| o.card_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let n = cards.len();
+    if n == 0 || n > 63 {
+        return Vec::new();
+    }
+
+    const NODE_BUDGET: usize = 65_536;
+    let mut cover_masks: Vec<u64> = Vec::new();
+    let mut covers: Vec<BTreeSet<String>> = Vec::new();
+    let mut visited = 0usize;
+
+    #[allow(clippy::too_many_arguments)]
+    fn dfs_k(
+        board: &SlotBoard,
+        ctx: &AssignCtx<'_>,
+        cards: &[String],
+        start: usize,
+        rem: usize,
+        cur_mask: u64,
+        stop_after_first: bool,
+        cover_masks: &mut Vec<u64>,
+        covers: &mut Vec<BTreeSet<String>>,
+        visited: &mut usize,
+    ) {
+        if *visited >= NODE_BUDGET || (stop_after_first && !covers.is_empty()) {
+            return;
+        }
+        // Prune any subset that already contains a strictly smaller minimal exact cover.
+        if cover_masks.iter().any(|&m| (cur_mask & m) == m) {
+            return;
+        }
+        if rem == 0 {
+            *visited += 1;
+            let mut s = BTreeSet::new();
+            for (i, id) in cards.iter().enumerate() {
+                if (cur_mask & (1u64 << i)) != 0 {
+                    s.insert(id.clone());
+                }
+            }
+            // All strictly smaller cardinalities were exhaustively checked and supersets
+            // of discovered covers were pruned above, so `clears_overflow` ⇒ `exact_cover`.
+            if clears_overflow(board, ctx, &s) {
+                cover_masks.push(cur_mask);
+                covers.push(s);
+            }
+            return;
+        }
+        let n = cards.len();
+        if n - start < rem {
+            return;
+        }
+        for i in start..=(n - rem) {
+            if *visited >= NODE_BUDGET || (stop_after_first && !covers.is_empty()) {
+                break;
+            }
+            dfs_k(
+                board,
+                ctx,
+                cards,
+                i + 1,
+                rem - 1,
+                cur_mask | (1u64 << i),
+                stop_after_first,
+                cover_masks,
+                covers,
+                visited,
+            );
+        }
+    }
+
+    for k in 1..=n {
+        if visited >= NODE_BUDGET || (stop_after_first && !covers.is_empty()) {
+            break;
+        }
+        dfs_k(
+            board,
+            ctx,
+            &cards,
+            0,
+            k,
+            0,
+            stop_after_first,
+            &mut cover_masks,
+            &mut covers,
+            &mut visited,
+        );
+    }
+    covers
+}
+
+/// Enumerate all minimal exact covers `S ⊆ candidates` in increasing cardinality order.
+pub fn all_exact_covers(
+    board: &SlotBoard,
+    ctx: &AssignCtx<'_>,
+    candidates: &BTreeSet<String>,
+) -> Vec<BTreeSet<String>> {
+    search_exact_covers(board, ctx, candidates, false)
+}
+
+fn effective_covers(board: &SlotBoard, ctx: &AssignCtx<'_>) -> Vec<BTreeSet<String>> {
+    if !is_overflow(board, ctx) {
+        return Vec::new();
+    }
     let base: BTreeSet<String> = board
         .occupiers
         .iter()
         .filter(|o| o.can_leave && !board.deferred.contains(&o.card_id))
         .map(|o| o.card_id.clone())
         .collect();
-    if has_any_exact_cover(board, ctx, &base) {
-        return base;
+    let base_covers = all_exact_covers(board, ctx, &base);
+    if !base_covers.is_empty() {
+        return base_covers;
     }
     let mut expanded = base;
     for o in &board.occupiers {
@@ -356,39 +556,32 @@ pub fn build_pool(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<String> {
             expanded.insert(o.card_id.clone());
         }
     }
-    expanded
+    all_exact_covers(board, ctx, &expanded)
 }
 
-fn has_any_exact_cover(board: &SlotBoard, ctx: &AssignCtx<'_>, pool: &BTreeSet<String>) -> bool {
-    first_exact_cover(board, ctx, pool).is_some() || !is_overflow(board, ctx)
+/// Exact relevant discard pool: union of all minimal exact covers within non-deferred
+/// `can_leave` occupiers; if none exist there, expand with `deferred ∩ can_leave`
+/// (43 §3.3.3) and take the union of all minimal exact covers in the expanded set.
+///
+/// Guarantees that **only** cards belonging to at least one legal minimal exact cover
+/// appear in the pool (unrelated slot assets and non-helpful grant cards are excluded).
+pub fn build_pool(board: &SlotBoard, ctx: &AssignCtx<'_>) -> BTreeSet<String> {
+    let mut pool = BTreeSet::new();
+    for cover in effective_covers(board, ctx) {
+        pool.extend(cover);
+    }
+    pool
 }
 
-/// Smallest-mask exact cover in `pool` (headless / overdue default). `None` if none.
+/// Minimum-cardinality exact cover in `pool` (headless / overdue default). `None` if none.
 pub fn first_exact_cover(
     board: &SlotBoard,
     ctx: &AssignCtx<'_>,
     pool: &BTreeSet<String>,
 ) -> Option<BTreeSet<String>> {
-    if !is_overflow(board, ctx) {
-        return Some(BTreeSet::new());
-    }
-    let cards: Vec<String> = pool.iter().cloned().collect();
-    let n = cards.len();
-    if n == 0 || n > 16 {
-        return None;
-    }
-    for mask in 1u32..(1u32 << n) {
-        let mut s = BTreeSet::new();
-        for (i, id) in cards.iter().enumerate() {
-            if mask & (1 << i) != 0 {
-                s.insert(id.clone());
-            }
-        }
-        if exact_cover(board, ctx, &s) {
-            return Some(s);
-        }
-    }
-    None
+    search_exact_covers(board, ctx, pool, true)
+        .into_iter()
+        .next()
 }
 
 /// Schedule entering card as deferred occupier (43 §3.3.3) for counterfactual overflow.
@@ -400,9 +593,13 @@ pub fn with_entering(board: &SlotBoard, entering: SlotOccupier) -> SlotBoard {
 }
 
 /// Build an investigator's live [`SlotBoard`] directly from [`crate::world::Snapshot`] +
-/// [`DefinitionTable`] (`PrintedProfile::slots` + effective keywords).
+/// [`DefinitionTable`] (`PrintedProfile::slots`, `PrintedProfile::slot_grants`,
+/// effective keywords, and `forbid_leave_play` restrictions).
 ///
-/// If `entering_card_id` is supplied and present in `inv_id`'s `play_area`, it is marked
+/// Scans `play_area`, `play`, and `threat_area` (e.g. Weakness Assets like `01509`
+/// The Necronomicon occupy slots while in an investigator's threat area).
+///
+/// If `entering_card_id` is supplied and present in `inv_id`'s play/threat area, it is marked
 /// in `board.deferred` per RR §3.3.3 (prioritize discarding existing assets unless no exact
 /// cover exists without discarding the entering card).
 pub fn build_board_from_snapshot(
@@ -411,12 +608,24 @@ pub fn build_board_from_snapshot(
     inv_id: &str,
     entering_card_id: Option<&str>,
 ) -> SlotBoard {
+    build_board_from_snapshot_with_blanks(snap, defs, None, inv_id, entering_card_id)
+}
+
+/// Same as [`build_board_from_snapshot`], honoring an active [`BlankTable`] for printed
+/// keywords and printed extra-slot grants.
+pub fn build_board_from_snapshot_with_blanks(
+    snap: &crate::world::Snapshot,
+    defs: &DefinitionTable,
+    blanks: Option<&BlankTable>,
+    inv_id: &str,
+    entering_card_id: Option<&str>,
+) -> SlotBoard {
     let mut board = SlotBoard::with_base_seats();
     let mut seen = BTreeSet::new();
     for reg in snap.data.board.regions.values() {
-        let is_inv_play =
-            matches!(reg.place.as_str(), "play_area" | "play") && reg.host_card_id == inv_id;
-        if !is_inv_play {
+        let is_inv_slot_zone = matches!(reg.place.as_str(), "play_area" | "play" | "threat_area")
+            && reg.host_card_id == inv_id;
+        if !is_inv_slot_zone {
             continue;
         }
         for cid in &reg.card_ids {
@@ -429,24 +638,48 @@ pub fn build_board_from_snapshot(
             if card.card_type != crate::world::CardType::Asset {
                 continue;
             }
-            let need = defs
-                .get(&card.definition_id)
-                .map(|p| p.slots.clone())
-                .unwrap_or_default();
+            let profile = defs.get(&card.definition_id);
+            let need = profile.map(|p| p.slots.clone()).unwrap_or_default();
             let has_folded_need = ALL_KINDS.iter().any(|&k| {
                 let printed = need.iter().filter(|n| **n == k).count() as i32;
                 query_slot_need(&snap.data, cid, k, printed) > 0
             });
-            if need.is_empty() && !has_folded_need {
+            let abilities_blanked = blanks
+                .and_then(|b| b.by_card.get(cid))
+                .is_some_and(|m| m.abilities);
+            let mut grants = Vec::new();
+            if !abilities_blanked {
+                if let Some(p) = profile {
+                    for (g_idx, grant) in p.slot_grants.iter().enumerate() {
+                        for copy_idx in 0..grant.count {
+                            let seat_id = format!(
+                                "grant:{}:{}:{}:{}",
+                                cid,
+                                grant.kind.as_str(),
+                                g_idx,
+                                copy_idx
+                            );
+                            board.seats.push(SlotSeat {
+                                id: seat_id.clone(),
+                                kind: grant.kind,
+                                filter: grant.filter.clone(),
+                            });
+                            grants.push(seat_id);
+                        }
+                    }
+                }
+            }
+            if need.is_empty() && !has_folded_need && grants.is_empty() {
                 continue;
             }
-            let kws = crate::characteristic::effective_keywords(&snap.data, defs, None, cid);
-            let can_leave = !kws.contains("permanent");
+            let kws = crate::characteristic::effective_keywords(&snap.data, defs, blanks, cid);
+            let can_leave =
+                !kws.contains("permanent") && !crate::restriction::forbids_leave_play(snap, cid);
             board.occupiers.push(SlotOccupier {
                 card_id: cid.clone(),
                 need,
                 can_leave,
-                grants: Vec::new(),
+                grants,
             });
             if entering_card_id == Some(cid.as_str()) {
                 board.deferred.insert(cid.clone());
@@ -461,6 +694,12 @@ pub fn build_board_from_snapshot(
 pub struct SlotDiscardChoiceRequest {
     pub pool: BTreeSet<String>,
     pub default_selection: BTreeSet<String>,
+    /// Exact set of slot kinds currently overflowing on the board.
+    pub overflowing_kinds: BTreeSet<SlotKind>,
+    /// Minimum cardinality among all legal minimal exact covers.
+    pub min_cover_size: usize,
+    /// Maximum cardinality among all legal minimal exact covers.
+    pub max_cover_size: usize,
     /// Always true while overflow — sole legal cover still prompts.
     pub requires_prompt: bool,
 }
@@ -482,12 +721,25 @@ pub fn offer_slot_discard_choice(
     if !is_overflow(board, ctx) {
         return Ok(None);
     }
-    let pool = build_pool(board, ctx);
-    let default_selection =
-        first_exact_cover(board, ctx, &pool).ok_or(SlotSelectionError::NoLegalCover)?;
+    let covers = effective_covers(board, ctx);
+    let default_selection = covers
+        .first()
+        .cloned()
+        .ok_or(SlotSelectionError::NoLegalCover)?;
+    let mut pool = BTreeSet::new();
+    let mut min_cover_size = usize::MAX;
+    let mut max_cover_size = 0usize;
+    for cover in &covers {
+        min_cover_size = min_cover_size.min(cover.len());
+        max_cover_size = max_cover_size.max(cover.len());
+        pool.extend(cover.iter().cloned());
+    }
     Ok(Some(SlotDiscardChoiceRequest {
         pool,
         default_selection,
+        overflowing_kinds: overflowing_kinds(board, ctx),
+        min_cover_size,
+        max_cover_size,
         requires_prompt: true,
     }))
 }
@@ -539,6 +791,9 @@ pub fn validate_discard_selection(
 }
 
 /// PI helper: may toggle `card` ON given current selection?
+///
+/// True iff `selected ∪ {card}` is a subset of at least one legal minimal exact cover
+/// (prevents both non-minimal over-selection and dead-end multi-card combinations).
 pub fn can_select_more(
     board: &SlotBoard,
     ctx: &AssignCtx<'_>,
@@ -551,16 +806,11 @@ pub fn can_select_more(
     if exact_cover(board, ctx, selected) {
         return false;
     }
-    let pool = build_pool(board, ctx);
-    if !pool.contains(card) {
-        return false;
-    }
     let mut next = selected.clone();
     next.insert(card.to_string());
-    if clears_overflow(board, ctx, &next) {
-        return exact_cover(board, ctx, &next);
-    }
-    true
+    effective_covers(board, ctx)
+        .iter()
+        .any(|cover| next.is_subset(cover))
 }
 
 /// PI helper: confirm gate — only when exact_cover.
@@ -1288,5 +1538,342 @@ mod tests {
         };
         data.constraints.policies = BTreeMap::from([(policy.shell.id.clone(), policy)]);
         assert_eq!(query_slot_need(&data, "shotgun", SlotKind::Hand, 2), 1);
+    }
+
+    #[test]
+    fn build_pool_excludes_unrelated_slot_assets() {
+        let (data, defs) = any_ctx();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        let mut board = SlotBoard::with_base_seats();
+        board.occupiers.push(occ("dog", &[SlotKind::Ally], true));
+        board.occupiers.push(occ("vest", &[SlotKind::Body], true));
+        board
+            .occupiers
+            .push(occ("rosary", &[SlotKind::Accessory], true));
+        board
+            .occupiers
+            .push(occ("shrivelling", &[SlotKind::Arcane], true));
+        board
+            .occupiers
+            .push(occ("flashlight", &[SlotKind::Hand], true));
+        board.occupiers.push(occ("pistol", &[SlotKind::Hand], true));
+        let overflow = with_entering(&board, occ("machete", &[SlotKind::Hand], true));
+
+        let req = offer_slot_discard_choice(&overflow, &ctx)
+            .unwrap()
+            .unwrap();
+        assert_eq!(req.overflowing_kinds, BTreeSet::from([SlotKind::Hand]));
+        assert_eq!(
+            req.pool,
+            BTreeSet::from(["flashlight".into(), "pistol".into()]),
+            "Ally/Body/Accessory/Arcane assets must never appear in a Hand overflow pool"
+        );
+        assert_eq!(req.min_cover_size, 1);
+        assert_eq!(req.max_cover_size, 1);
+    }
+
+    #[test]
+    fn two_hand_entering_requires_both_one_hand_assets_and_excludes_ally() {
+        let (data, defs) = any_ctx();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        let mut board = SlotBoard::with_base_seats();
+        board.occupiers.push(occ("dog", &[SlotKind::Ally], true));
+        board.occupiers.push(occ("h1", &[SlotKind::Hand], true));
+        board.occupiers.push(occ("h2", &[SlotKind::Hand], true));
+        let overflow = with_entering(
+            &board,
+            occ("shotgun", &[SlotKind::Hand, SlotKind::Hand], true),
+        );
+
+        let req = offer_slot_discard_choice(&overflow, &ctx)
+            .unwrap()
+            .unwrap();
+        assert_eq!(req.pool, BTreeSet::from(["h1".into(), "h2".into()]));
+        assert_eq!(req.min_cover_size, 2);
+        assert_eq!(req.max_cover_size, 2);
+        assert_eq!(
+            req.default_selection,
+            BTreeSet::from(["h1".into(), "h2".into()])
+        );
+        assert!(can_select_more(&overflow, &ctx, &BTreeSet::new(), "h1"));
+        assert!(can_select_more(
+            &overflow,
+            &ctx,
+            &BTreeSet::from(["h1".into()]),
+            "h2"
+        ));
+        assert!(!can_select_more(&overflow, &ctx, &BTreeSet::new(), "dog"));
+    }
+
+    #[test]
+    fn mixed_cover_sizes_bounds_and_dead_end_prevention() {
+        let (data, defs) = any_ctx();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        // 4 Hand seats: rifle(2h) + knife(1h) + pistol(1h) + dog(Ally), entering shotgun(2h) -> 6/4 needs.
+        // Minimal exact covers: {rifle} (size 1) OR {knife, pistol} (size 2).
+        let mut board = SlotBoard::with_base_seats();
+        board.push_filtered_seat(SlotKind::Hand, SeatFilter::Any);
+        board.push_filtered_seat(SlotKind::Hand, SeatFilter::Any);
+        board.occupiers.push(occ("dog", &[SlotKind::Ally], true));
+        board
+            .occupiers
+            .push(occ("rifle", &[SlotKind::Hand, SlotKind::Hand], true));
+        board.occupiers.push(occ("knife", &[SlotKind::Hand], true));
+        board.occupiers.push(occ("pistol", &[SlotKind::Hand], true));
+        let overflow = with_entering(
+            &board,
+            occ("shotgun", &[SlotKind::Hand, SlotKind::Hand], true),
+        );
+
+        let req = offer_slot_discard_choice(&overflow, &ctx)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            req.pool,
+            BTreeSet::from(["knife".into(), "pistol".into(), "rifle".into()])
+        );
+        assert_eq!(req.min_cover_size, 1);
+        assert_eq!(req.max_cover_size, 2);
+        // Selecting knife allows pistol, but blocks dead-end {knife, rifle}!
+        assert!(can_select_more(
+            &overflow,
+            &ctx,
+            &BTreeSet::from(["knife".into()]),
+            "pistol"
+        ));
+        assert!(!can_select_more(
+            &overflow,
+            &ctx,
+            &BTreeSet::from(["knife".into()]),
+            "rifle"
+        ));
+        assert!(!can_select_more(
+            &overflow,
+            &ctx,
+            &BTreeSet::from(["rifle".into()]),
+            "knife"
+        ));
+    }
+
+    #[test]
+    fn restricted_seat_excludes_unhelpful_grant_and_restricted_occupier() {
+        let mut defs = DefinitionTable::default();
+        defs.insert("knife_def", profile(&["Melee"]));
+        defs.insert("torch_def", profile(&[]));
+        defs.insert("gun_def", profile(&["Firearm"]));
+        defs.insert("book_def", profile(&["Tome"]));
+        defs.insert("reliquary_def", profile(&[]));
+        let mut data = Data::default();
+        put_asset(&mut data, "knife", "knife_def");
+        put_asset(&mut data, "torch", "torch_def");
+        put_asset(&mut data, "gun", "gun_def");
+        put_asset(&mut data, "book", "book_def");
+        put_asset(&mut data, "reliquary", "reliquary_def");
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        let grant_id = "grant:firearm_hand";
+        let b = SlotBoard {
+            seats: vec![
+                SlotSeat {
+                    id: "hand:0".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: "hand:1".into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::Any,
+                },
+                SlotSeat {
+                    id: grant_id.into(),
+                    kind: SlotKind::Hand,
+                    filter: SeatFilter::trait_named("Firearm"),
+                },
+            ],
+            occupiers: vec![
+                occ_granting("reliquary", &[], true, &[grant_id]),
+                occ("knife", &[SlotKind::Hand], true),
+                occ("torch", &[SlotKind::Hand], true),
+                occ("gun", &[SlotKind::Hand], true),
+                occ("book", &[SlotKind::Hand], true),
+            ],
+            deferred: BTreeSet::from(["book".into()]),
+        };
+        // Only {knife} and {torch} are minimal exact covers; discarding gun or reliquary never helps!
+        let req = offer_slot_discard_choice(&b, &ctx).unwrap().unwrap();
+        assert_eq!(req.pool, BTreeSet::from(["knife".into(), "torch".into()]));
+        assert_eq!(req.min_cover_size, 1);
+        assert_eq!(req.max_cover_size, 1);
+    }
+
+    #[test]
+    fn cascading_grant_revocation_includes_cascade_kind_but_excludes_unrelated_ally() {
+        let (data, defs) = any_ctx();
+        let ctx = AssignCtx {
+            data: &data,
+            defs: &defs,
+            blanks: None,
+        };
+        let mut board = SlotBoard::with_base_seats();
+        let grant_arcane = "grant:book_of_shadows:arcane:0";
+        board.seats.push(SlotSeat {
+            id: grant_arcane.into(),
+            kind: SlotKind::Arcane,
+            filter: SeatFilter::Any,
+        });
+        board.occupiers.push(occ("dog", &[SlotKind::Ally], true));
+        board.occupiers.push(occ_granting(
+            "book_of_shadows",
+            &[SlotKind::Hand],
+            true,
+            &[grant_arcane],
+        ));
+        board
+            .occupiers
+            .push(occ("flashlight", &[SlotKind::Hand], true));
+        board
+            .occupiers
+            .push(occ("spell1", &[SlotKind::Arcane], true));
+        board
+            .occupiers
+            .push(occ("spell2", &[SlotKind::Arcane], true));
+        board
+            .occupiers
+            .push(occ("spell3", &[SlotKind::Arcane], true));
+        let overflow = with_entering(&board, occ("machete", &[SlotKind::Hand], true));
+
+        let req = offer_slot_discard_choice(&overflow, &ctx)
+            .unwrap()
+            .unwrap();
+        assert_eq!(req.overflowing_kinds, BTreeSet::from([SlotKind::Hand]));
+        assert_eq!(
+            relevant_kinds(&overflow, &ctx),
+            BTreeSet::from([SlotKind::Hand, SlotKind::Arcane])
+        );
+        // Exact covers: {flashlight} (size 1) OR {book_of_shadows, spell_i} (size 2).
+        // Guard Dog (Ally) MUST still be excluded!
+        assert!(!req.pool.contains("dog"));
+        assert!(req.pool.contains("flashlight"));
+        assert!(req.pool.contains("book_of_shadows"));
+        assert!(req.pool.contains("spell1"));
+        assert!(req.pool.contains("spell2"));
+        assert!(req.pool.contains("spell3"));
+        assert_eq!(req.min_cover_size, 1);
+        assert_eq!(req.max_cover_size, 2);
+        assert_eq!(req.default_selection, BTreeSet::from(["flashlight".into()]));
+    }
+
+    #[test]
+    fn snapshot_builder_honors_slot_grants_threat_assets_and_blanks() {
+        use crate::characteristic::{BlankMask, BlankTable};
+        use crate::world::Region;
+
+        let mut defs = DefinitionTable::default();
+        defs.insert(
+            "01508",
+            PrintedProfile {
+                slot_grants: vec![SlotGrantSpec {
+                    kind: SlotKind::Hand,
+                    count: 2,
+                    filter: SeatFilter::trait_named("Tome"),
+                }],
+                ..Default::default()
+            },
+        );
+        defs.insert(
+            "tome_def",
+            PrintedProfile {
+                traits: BTreeSet::from(["Tome".into()]),
+                slots: vec![SlotKind::Hand],
+                ..Default::default()
+            },
+        );
+        defs.insert(
+            "necro_def",
+            PrintedProfile {
+                traits: BTreeSet::from(["Item".into(), "Tome".into()]),
+                slots: vec![SlotKind::Hand],
+                ..Default::default()
+            },
+        );
+        defs.insert(
+            "gun_def",
+            PrintedProfile {
+                slots: vec![SlotKind::Hand],
+                ..Default::default()
+            },
+        );
+
+        let mut snap = Snapshot::default();
+        put_asset(&mut snap.data, "tote", "01508");
+        put_asset(&mut snap.data, "tome1", "tome_def");
+        put_asset(&mut snap.data, "gun1", "gun_def");
+        put_asset(&mut snap.data, "gun2", "gun_def");
+        put_asset(&mut snap.data, "necro", "necro_def");
+        snap.data.board.regions.insert(
+            "play_area_inv1".into(),
+            Region {
+                id: "play_area_inv1".into(),
+                place: "play_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["tote".into(), "tome1".into(), "gun1".into(), "gun2".into()],
+                ..Default::default()
+            },
+        );
+        snap.data.board.regions.insert(
+            "threat_area_inv1".into(),
+            Region {
+                id: "threat_area_inv1".into(),
+                place: "threat_area".into(),
+                host_card_id: "inv1".into(),
+                card_ids: vec!["necro".into()],
+                ..Default::default()
+            },
+        );
+
+        // With Tote Bag active: 2 Any Hand (gun1, gun2) + 2 Tome Hand (tome1, threat_area necro) -> assignable!
+        let board = build_board_from_snapshot(&snap, &defs, "inv1", None);
+        let ctx = AssignCtx {
+            data: &snap.data,
+            defs: &defs,
+            blanks: None,
+        };
+        assert!(
+            is_assignable(&board, &ctx),
+            "Daisy's Tote Bag +2 Tome Hand must hold tome1 + threat_area necro alongside 2 guns"
+        );
+
+        // Blanking Tote Bag removes its 2 Tome Hand seats -> Hand overflows!
+        let mut blanks = BlankTable::default();
+        blanks.by_card.insert(
+            "tote".into(),
+            BlankMask {
+                abilities: true,
+                ..Default::default()
+            },
+        );
+        let blanked_board =
+            build_board_from_snapshot_with_blanks(&snap, &defs, Some(&blanks), "inv1", None);
+        let blanked_ctx = AssignCtx {
+            data: &snap.data,
+            defs: &defs,
+            blanks: Some(&blanks),
+        };
+        assert!(is_overflow(&blanked_board, &blanked_ctx));
     }
 }

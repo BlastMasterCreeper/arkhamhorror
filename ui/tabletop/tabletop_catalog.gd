@@ -669,6 +669,8 @@ static func card_slot_zh(slot_raw: String) -> String:
 			return "身体槽位"
 		"accessory":
 			return "饰品槽位"
+		"tarot":
+			return "塔罗槽位"
 		"head":
 			return "头部槽位"
 		_:

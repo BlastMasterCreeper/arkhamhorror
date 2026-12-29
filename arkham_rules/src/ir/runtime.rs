@@ -563,10 +563,11 @@ impl IrExecState {
         if let PendingSuspension::SlotDiscard { board, .. } = pending {
             if let InteractionAnswerPayload::PickedEntities { entity_ids } = &answer.payload {
                 let chosen: BTreeSet<String> = entity_ids.iter().cloned().collect();
+                let blanks = super::constants::build_blank_table(snap, defs, corpus);
                 let ctx = crate::slot::AssignCtx {
                     data: &snap.data,
                     defs,
-                    blanks: None,
+                    blanks: Some(&blanks),
                 };
                 crate::slot::validate_discard_selection(board, &ctx, &chosen).map_err(|e| {
                     InteractionError::InvalidSpec(format!("invalid slot exact cover: {e:?}"))
@@ -1324,7 +1325,14 @@ impl IrExecState {
                     inv_id,
                     entering_card_id,
                 } => {
-                    self.exec_slot_reconcile(snap, defs, mode, &inv_id, &entering_card_id);
+                    self.exec_slot_reconcile(
+                        snap,
+                        defs,
+                        corpus,
+                        mode,
+                        &inv_id,
+                        &entering_card_id,
+                    );
                 }
                 IrFrame::ApplyDealLegs {
                     kind,
@@ -6514,13 +6522,16 @@ impl IrExecState {
         &mut self,
         snap: &mut Snapshot,
         defs: &DefinitionTable,
+        corpus: &IrCorpus,
         mode: AutoChoiceMode,
         inv_id: &str,
         entering_card_id: &str,
     ) {
-        let board = crate::slot::build_board_from_snapshot(
+        let blanks = super::constants::build_blank_table(snap, defs, corpus);
+        let mut board = crate::slot::build_board_from_snapshot_with_blanks(
             snap,
             defs,
+            Some(&blanks),
             inv_id,
             if entering_card_id.is_empty() {
                 None
@@ -6528,16 +6539,32 @@ impl IrExecState {
                 Some(entering_card_id)
             },
         );
+        // Honor constant-ability `forbid_leave_play` restrictions (e.g. `01509` Necronomicon with horror >= 1).
+        for occ in &mut board.occupiers {
+            if occ.can_leave
+                && has_active_restriction(snap, defs, corpus, &occ.card_id, "forbid_leave_play", None)
+            {
+                occ.can_leave = false;
+            }
+        }
         let ctx = crate::slot::AssignCtx {
             data: &snap.data,
             defs,
-            blanks: None,
+            blanks: Some(&blanks),
         };
         let Ok(Some(slot_req)) = crate::slot::offer_slot_discard_choice(&board, &ctx) else {
             return;
         };
         let pool_ids: Vec<String> = slot_req.pool.iter().cloned().collect();
         let default_ids: Vec<String> = slot_req.default_selection.iter().cloned().collect();
+        let quantity = if slot_req.min_cover_size == slot_req.max_cover_size {
+            QuantitySpec::exact(slot_req.min_cover_size.max(1) as u32)
+        } else {
+            QuantitySpec::range(
+                slot_req.min_cover_size.max(1) as u32,
+                Some(slot_req.max_cover_size.max(1) as u32),
+            )
+        };
         let pi_id = self.alloc_pi_id("slot_exact_cover");
         let mut req = from_entity_ids(
             pi_id,
@@ -6546,7 +6573,7 @@ impl IrExecState {
             "slot_discard",
             snap,
             &pool_ids,
-            QuantitySpec::range(1, Some(pool_ids.len() as u32)),
+            quantity,
             false,
             false,
             None,
@@ -6569,7 +6596,7 @@ impl IrExecState {
                     board,
                     request: req,
                 };
-                self.apply_pending_answer(snap, defs, &IrCorpus::new(), pend, &ans);
+                self.apply_pending_answer(snap, defs, corpus, pend, &ans);
                 return;
             }
         }
