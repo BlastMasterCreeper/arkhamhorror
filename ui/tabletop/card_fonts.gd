@@ -24,6 +24,7 @@ static var _body_italic_crisp_font: Font = null
 static var _hei_bold_font: FontFile = null
 static var _hei_regular_font: FontFile = null
 static var _trait_font: FontFile = null
+static var _body_dot_variations: Dictionary = {}
 
 
 static func _load_sharp_font(
@@ -183,6 +184,26 @@ static func body_italic_font() -> Font:
 	if _body_italic_font != null:
 		return _body_italic_font
 	return body_font()
+
+
+## 返回仿宋/仿宋斜体“半角对称间隔符”专用 FontVariation 的虚拟资源路径（用于 RichTextLabel [font=...]）。
+## 对「前字 + ﹒」施加 -0.25em 的 spacing_glyph，使全角 ﹒（U+FE52）在左右两侧等距收缩为严格半角（0.50em）且完全居中。
+static func body_dot_font_path(size_px: int = 19, italic: bool = false) -> String:
+	_ensure_loaded()
+	var base: FontFile = (_body_italic_font if _body_italic_font != null else _body_font) if italic else _body_font
+	if base == null:
+		return ""
+	var clamped_sz: int = clampi(size_px, 12, 48)
+	var key: String = "%s_%d" % ["it" if italic else "up", clamped_sz]
+	var res_path: String = "res://__card_fonts/fangsong_dot_%s.tres" % key
+	if not _body_dot_variations.has(key):
+		var fv: FontVariation = FontVariation.new()
+		fv.base_font = base
+		fv.variation_embolden = 0.10 if italic else 0.14
+		fv.spacing_glyph = -maxi(3, roundi(float(clamped_sz) * 0.25))
+		fv.take_over_path(res_path)
+		_body_dot_variations[key] = fv
+	return res_path
 
 
 ## 黑体（思源黑体 Bold）：用于卡牌粗体关键词（显现/强制/猎物/调查等）与强调文本。

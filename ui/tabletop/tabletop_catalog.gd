@@ -863,13 +863,18 @@ static func card_text(definition_id: String, back_face: bool = false, icon_size:
 	if stats_s != "":
 		sections.append("[color=#e8e4d8]%s[/color]" % stats_s)
 
+	var body_px: int = maxi(14, icon_size - 1)
+	var flavor_px: int = maxi(14, body_px - 1)
+	var fs_up: String = CardFonts.body_dot_font_path(body_px, false)
+	var fs_it: String = CardFonts.body_dot_font_path(flavor_px, true)
+
 	var raw_body: String = CardTextCatalog.display_text(StringName(definition_id), back_face)
 	if raw_body != "":
-		sections.append(CardTextCatalog.to_bbcode(raw_body, icon_size, true))
+		sections.append(CardTextCatalog.to_bbcode(raw_body, icon_size, true, fs_up, fs_it, false))
 
 	var raw_flavor: String = CardTextCatalog.display_flavor(StringName(definition_id), back_face)
 	if raw_flavor != "":
-		sections.append("[color=#b2aba0][i]%s[/i][/color]" % CardTextCatalog.to_bbcode(raw_flavor, maxi(14, icon_size - 1), true))
+		sections.append("[color=#b2aba0][i]%s[/i][/color]" % CardTextCatalog.to_bbcode(raw_flavor, maxi(14, icon_size - 1), true, fs_up, fs_it, true))
 
 	return "\n".join(sections)
 

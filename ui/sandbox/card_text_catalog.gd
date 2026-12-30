@@ -12,6 +12,7 @@ static var _re_trait: RegEx = null
 static var _re_card_ref: RegEx = null
 static var _re_name_sep: RegEx = null
 static var _re_fangsong_dot: RegEx = null
+static var _re_fangsong_dot_pair: RegEx = null
 static var _re_trait_dot: RegEx = null
 static var _re_has_cjk: RegEx = null
 
@@ -25,38 +26,63 @@ static func _normalize_name_sep(s: String) -> String:
 	return _re_name_sep.sub(s, "·", true)
 
 
-static func _apply_fangsong_name_dots(bbcode: String) -> String:
-	## 仿宋（simfang-lcg / simfang-lcg-italic）中 U+00B7（·）点径偏粗，而 U+FE52（﹒）是垂直居中的小圆点；
+static func _apply_fangsong_name_dots(
+	bbcode: String,
+	fangsong_font_path: String = "",
+	fangsong_italic_font_path: String = "",
+	base_italic: bool = false
+) -> String:
+	## 仿宋（simfang-lcg / simfang-lcg-italic）中 U+00B7（·）点径偏粗，而 U+FE52（﹒）是垂直居中的小圆点但为全角宽；
 	## 思源黑体 Bold（[b]...[/b]）与方正舒体（[b][i]...[/i][/b]）中 U+FE52 会掉到基线，必须保留标准 U+00B7（·）。
-	## 因此仅对非 [b] 区段（即使用仿宋/仿宋斜体渲染的正文与风味片段）把人名分隔符 · 映射为 ﹒。
+	## 因此仅对非 [b] 区段（仿宋/仿宋斜体正文与风味片段）将人名分隔符转为 ﹒；
+	## 若提供 FontVariation 路径，则包裹「前字 + ﹒」实现左右对称收缩的严格半角居中间隔符。
 	if bbcode == "" or not bbcode.contains("·"):
 		return bbcode
 	if _re_fangsong_dot == null:
 		_re_fangsong_dot = RegEx.new()
 		_re_fangsong_dot.compile("(?<=[\\x{4e00}-\\x{9fff}A-Za-z0-9])·(?=[\\x{4e00}-\\x{9fff}A-Za-z0-9])")
+	if _re_fangsong_dot_pair == null:
+		_re_fangsong_dot_pair = RegEx.new()
+		_re_fangsong_dot_pair.compile("([\\x{4e00}-\\x{9fff}A-Za-z0-9])·(?=[\\x{4e00}-\\x{9fff}A-Za-z0-9])")
 	var out: String = ""
 	var bold_depth: int = 0
+	var italic_depth: int = 1 if base_italic else 0
 	var pos: int = 0
 	var n: int = bbcode.length()
 	while pos < n:
 		var lb: int = bbcode.find("[", pos)
+		var chunk_end: int = n if lb == -1 else lb
+		if chunk_end > pos:
+			var chunk: String = bbcode.substr(pos, chunk_end - pos)
+			if bold_depth == 0 and chunk.contains("·"):
+				var fpath: String = fangsong_italic_font_path if (italic_depth > 0 and fangsong_italic_font_path != "") else fangsong_font_path
+				if fpath != "":
+					chunk = _re_fangsong_dot_pair.sub(chunk, "[font=%s]$1﹒[/font]" % fpath, true)
+				else:
+					chunk = _re_fangsong_dot.sub(chunk, "﹒", true)
+			out += chunk
 		if lb == -1:
-			var tail: String = bbcode.substr(pos)
-			out += _re_fangsong_dot.sub(tail, "﹒", true) if bold_depth == 0 else tail
 			break
-		if lb > pos:
-			var chunk: String = bbcode.substr(pos, lb - pos)
-			out += _re_fangsong_dot.sub(chunk, "﹒", true) if bold_depth == 0 else chunk
 		var rb: int = bbcode.find("]", lb)
 		if rb == -1:
 			var rest: String = bbcode.substr(lb)
-			out += _re_fangsong_dot.sub(rest, "﹒", true) if bold_depth == 0 else rest
+			if bold_depth == 0 and rest.contains("·"):
+				var fpath2: String = fangsong_italic_font_path if (italic_depth > 0 and fangsong_italic_font_path != "") else fangsong_font_path
+				if fpath2 != "":
+					rest = _re_fangsong_dot_pair.sub(rest, "[font=%s]$1﹒[/font]" % fpath2, true)
+				else:
+					rest = _re_fangsong_dot.sub(rest, "﹒", true)
+			out += rest
 			break
 		var tag: String = bbcode.substr(lb, rb - lb + 1)
 		if tag == "[b]":
 			bold_depth += 1
 		elif tag == "[/b]":
 			bold_depth = maxi(0, bold_depth - 1)
+		elif tag == "[i]":
+			italic_depth += 1
+		elif tag == "[/i]":
+			italic_depth = maxi(0, italic_depth - 1)
 		out += tag
 		pos = rb + 1
 	return out
@@ -224,9 +250,16 @@ static func display_back_name(definition_id: StringName) -> String:
 	return _normalize_name_sep(CardRegistry.back_name(definition_id))
 
 
-static func to_bbcode(raw: String, icon_size: int = 14, fangsong_dots: bool = false) -> String:
+static func to_bbcode(
+	raw: String,
+	icon_size: int = 14,
+	fangsong_dots: bool = false,
+	fangsong_font_path: String = "",
+	fangsong_italic_font_path: String = "",
+	base_italic: bool = false
+) -> String:
 	## 清洗 Excel / ArkhamDB 标记 → Godot RichTextLabel BBCode，并将规则符号映射为 arkham_icon3.ttf 矢量图标。
-	## 当 `fangsong_dots = true` 时，仅把仿宋/仿宋斜体正文区段中的人名间隔符 `·` 转为仿宋专用小居中点 `﹒`。
+	## 当 `fangsong_dots = true` 时，仅把仿宋/仿宋斜体正文区段中的人名间隔符 `·` 转为仿宋专用小居中点 `﹒`（可选半角 FontVariation）。
 	if raw == "":
 		return ""
 	var s: String = raw
@@ -259,5 +292,5 @@ static func to_bbcode(raw: String, icon_size: int = 14, fangsong_dots: bool = fa
 	s = s.replace("<hr>", "\n──────────\n").replace("<hr/>", "\n──────────\n")
 	s = s.replace("<br>", "\n").replace("<br/>", "\n")
 	if fangsong_dots:
-		s = _apply_fangsong_name_dots(s)
+		s = _apply_fangsong_name_dots(s, fangsong_font_path, fangsong_italic_font_path, base_italic)
 	return s
