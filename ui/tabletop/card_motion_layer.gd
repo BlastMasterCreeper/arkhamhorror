@@ -162,7 +162,7 @@ func animate_after_refresh(
 	var new_rects: Dictionary = {}
 	for cid_var: Variant in new_widgets.keys():
 		var w: Variant = new_widgets[cid_var]
-		if w is Control and is_instance_valid(w):
+		if is_instance_valid(w) and w is Control:
 			new_rects[str(cid_var)] = (w as Control).get_global_rect()
 
 	var cards_dict: Dictionary = new_view.get("cards", {}) as Dictionary
@@ -422,7 +422,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 
 	var dest_ref: WeakRef = null
 	var dest_target: Control = null
-	if dest_w is Control and is_instance_valid(dest_w):
+	if is_instance_valid(dest_w) and dest_w is Control:
 		var dw_ctrl: Control = dest_w as Control
 		# If the card sits inside a dedicated card-slot VBoxContainer (Play/Threat/Location),
 		# fade the entire slot so its action pills appear cleanly together with the landing card!
@@ -442,7 +442,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		tw.tween_interval(delay)
 		tw.tween_callback(func() -> void:
 			var g: Object = ghost_ref.get_ref()
-			if g is Control and is_instance_valid(g):
+			if is_instance_valid(g) and g is Control:
 				(g as Control).modulate.a = 0.98
 		)
 
@@ -451,12 +451,12 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 			tw.kill()
 		if dest_ref != null:
 			var d: Object = dest_ref.get_ref()
-			if d is Control and is_instance_valid(d):
+			if is_instance_valid(d) and d is Control:
 				var ctrl: Control = d as Control
 				ctrl.modulate.a = 1.0
 				ctrl.scale = Vector2.ONE
 		var g: Object = ghost_ref.get_ref()
-		if g is Node and is_instance_valid(g):
+		if is_instance_valid(g) and g is Node:
 			_active_ghosts.erase(g)
 			(g as Node).queue_free()
 
@@ -482,7 +482,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		var mid1: Vector2 = (start_center + stage_center) * 0.5 - Vector2(0.0, 36.0)
 		tw.tween_method(func(t: float) -> void:
 			var g: Object = ghost_ref.get_ref()
-			if not (g is Control) or not is_instance_valid(g):
+			if not is_instance_valid(g) or not (g is Control):
 				return
 			var gc: Control = g as Control
 			var e: float = 1.0 - pow(1.0 - t, 3.0)
@@ -493,14 +493,14 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 			gc.rotation_degrees = sin(e * PI) * 4.0
 			if cap_ref != null:
 				var cp: Object = cap_ref.get_ref()
-				if cp is Control and is_instance_valid(cp):
+				if is_instance_valid(cp) and cp is Control:
 					(cp as Control).modulate.a = clampf(e * 1.4, 0.0, 1.0)
 		, 0.0, 1.0, enter_dur)
 
 		# Phase 2: Dwell / Linger steadily on stage with gentle breathing pulse!
 		tw.tween_method(func(t: float) -> void:
 			var g: Object = ghost_ref.get_ref()
-			if not (g is Control) or not is_instance_valid(g):
+			if not is_instance_valid(g) or not (g is Control):
 				return
 			var gc: Control = g as Control
 			var breathe: float = 1.0 + 0.025 * sin(t * PI)
@@ -512,7 +512,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		var final_scale: Vector2 = end_scale * 0.65 if fade_out_at_end else end_scale
 		tw.tween_method(func(t: float) -> void:
 			var g: Object = ghost_ref.get_ref()
-			if not (g is Control) or not is_instance_valid(g):
+			if not is_instance_valid(g) or not (g is Control):
 				return
 			var gc: Control = g as Control
 			var e: float = t * t * (3.0 - 2.0 * t)
@@ -523,7 +523,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 			gc.rotation_degrees = sin(e * PI) * clampf((end_center.x - stage_center.x) * 0.012, -9.0, 9.0)
 			if cap_ref != null:
 				var cp: Object = cap_ref.get_ref()
-				if cp is Control and is_instance_valid(cp):
+				if is_instance_valid(cp) and cp is Control:
 					(cp as Control).modulate.a = clampf(1.0 - e * 2.2, 0.0, 1.0)
 			if fade_out_at_end and e > 0.55:
 				gc.modulate.a = clampf(1.0 - (e - 0.55) / 0.45, 0.0, 1.0)
@@ -537,7 +537,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		var s_end: Vector2 = end_scale * 0.62 if fade_out_at_end else end_scale
 		tw.tween_method(func(t: float) -> void:
 			var g: Object = ghost_ref.get_ref()
-			if not (g is Control) or not is_instance_valid(g):
+			if not is_instance_valid(g) or not (g is Control):
 				return
 			var gc: Control = g as Control
 			var ease_t: float = 1.0 - pow(1.0 - t, 3.0)
@@ -554,7 +554,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 		_active_dwell_finishers.erase(finish_cb)
 		if dest_ref != null:
 			var d: Object = dest_ref.get_ref()
-			if d is Control and is_instance_valid(d):
+			if is_instance_valid(d) and d is Control:
 				var ctrl: Control = d as Control
 				ctrl.modulate.a = 1.0
 				ctrl.pivot_offset = ctrl.size * 0.5
@@ -562,7 +562,7 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 				ctrl.scale = Vector2(1.09, 1.09)
 				pop.tween_property(ctrl, "scale", Vector2.ONE, 0.22)
 		var g: Object = ghost_ref.get_ref()
-		if g is Node and is_instance_valid(g):
+		if is_instance_valid(g) and g is Node:
 			_active_ghosts.erase(g)
 			(g as Node).queue_free()
 	)
@@ -614,7 +614,7 @@ func _spawn_inplace_activation_dwell(
 		if tw != null and tw.is_valid():
 			tw.kill()
 		var g: Object = ghost_ref.get_ref()
-		if g is Node and is_instance_valid(g):
+		if is_instance_valid(g) and g is Node:
 			_active_ghosts.erase(g)
 			(g as Node).queue_free()
 	_active_dwell_finishers.append(finish_cb)
@@ -625,7 +625,7 @@ func _spawn_inplace_activation_dwell(
 
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
-		if not (g is Control) or not is_instance_valid(g):
+		if not is_instance_valid(g) or not (g is Control):
 			return
 		var gc: Control = g as Control
 		var e: float = 1.0 - pow(1.0 - t, 3.0)
@@ -635,7 +635,7 @@ func _spawn_inplace_activation_dwell(
 	, 0.0, 1.0, 0.32)
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
-		if not (g is Control) or not is_instance_valid(g):
+		if not is_instance_valid(g) or not (g is Control):
 			return
 		var gc: Control = g as Control
 		var s: float = 1.0 + 0.024 * sin(t * PI)
@@ -643,7 +643,7 @@ func _spawn_inplace_activation_dwell(
 	, 0.0, 1.0, 0.85)
 	tw.tween_method(func(t: float) -> void:
 		var g: Object = ghost_ref.get_ref()
-		if not (g is Control) or not is_instance_valid(g):
+		if not is_instance_valid(g) or not (g is Control):
 			return
 		var gc: Control = g as Control
 		var e: float = t * t
@@ -654,7 +654,7 @@ func _spawn_inplace_activation_dwell(
 	tw.tween_callback(func() -> void:
 		_active_dwell_finishers.erase(finish_cb)
 		var g: Object = ghost_ref.get_ref()
-		if g is Node and is_instance_valid(g):
+		if is_instance_valid(g) and g is Node:
 			_active_ghosts.erase(g)
 			(g as Node).queue_free()
 	)
@@ -735,7 +735,7 @@ func _spawn_delta_popup(txt: String, anchor_rect: Rect2, col: Color, icon_name: 
 	tw.chain().tween_property(pill, "modulate:a", 0.0, 0.42)
 	tw.chain().tween_callback(func() -> void:
 		var p: Object = pill_ref.get_ref()
-		if p is Node and is_instance_valid(p):
+		if is_instance_valid(p) and p is Node:
 			_active_ghosts.erase(p)
 			(p as Node).queue_free()
 	)

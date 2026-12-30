@@ -964,7 +964,7 @@ func _collect_current_widget_rects() -> Dictionary:
 	var out: Dictionary = {}
 	for k: Variant in _rendered_card_widgets.keys():
 		var w: Variant = _rendered_card_widgets[k]
-		if w is Control and is_instance_valid(w):
+		if is_instance_valid(w) and w is Control:
 			out[str(k)] = (w as Control).get_global_rect()
 	return out
 
