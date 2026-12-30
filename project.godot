@@ -21,12 +21,24 @@ gdscript/warnings/untyped_declaration=1
 
 [display]
 
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/size/window_width_override=2560
+window/size/window_height_override=1600
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/dpi/allow_hidpi=true
 
 [gui]
 
 theme/default_font_antialiasing=1
 theme/default_font_hinting=1
-theme/default_font_subpixel_positioning=0
+theme/default_font_subpixel_positioning=1
 theme/default_font_generate_mipmaps=false
 theme/default_font_multichannel_signed_distance_field=false
+
+[rendering]
+
+anti_aliasing/quality/msaa_2d=3
+textures/canvas_textures/default_texture_filter=3
+textures/default_filters/anisotropic_filtering_level=4

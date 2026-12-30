@@ -192,6 +192,7 @@ func _build() -> void:
 	var afs: StyleBoxFlat = StyleBoxFlat.new()
 	afs.bg_color = Color(0.08, 0.08, 0.10)
 	afs.set_corner_radius_all(8)
+	afs.corner_detail = 16
 	_art_frame.add_theme_stylebox_override("panel", afs)
 	_hbox.add_child(_art_frame)
 
@@ -199,7 +200,7 @@ func _build() -> void:
 	_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art_frame.add_child(_art_rect)
 
@@ -210,6 +211,7 @@ func _build() -> void:
 	ips.border_color = Color(0.38, 0.33, 0.25)
 	ips.set_border_width_all(1)
 	ips.set_corner_radius_all(8)
+	ips.corner_detail = 16
 	ips.content_margin_left = 14
 	ips.content_margin_right = 14
 	ips.content_margin_top = 12

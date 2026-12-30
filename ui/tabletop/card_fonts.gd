@@ -48,15 +48,15 @@ static func _load_sharp_font(
 	var ff: FontFile = FontFile.new()
 	ff.data = bytes
 	# Crisp CJK FreeType vector rasterization: disable blurry mipmaps & old low-res bitmap strikes,
-	# snap glyph origins cleanly to pixel grid without MSDF distortion on thin serif/calligraphy strokes.
+	# use dynamic viewport oversampling (0.0) so `canvas_items` HiDPI/4K stretch rasterizes every glyph at exact 1:1 physical pixels.
 	ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	ff.hinting = hinting_mode
-	ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
 	ff.generate_mipmaps = false
 	ff.disable_embedded_bitmaps = true
 	ff.multichannel_signed_distance_field = false
 	ff.allow_system_fallback = true
-	ff.oversampling = 2.0
+	ff.oversampling = 0.0
 	if not extra_fallbacks.is_empty():
 		ff.fallbacks = extra_fallbacks
 	return ff

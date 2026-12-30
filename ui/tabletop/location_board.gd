@@ -99,8 +99,8 @@ func render(view_state: Dictionary) -> void:
 func _draw() -> void:
 	var r: Rect2 = Rect2(Vector2.ZERO, size)
 	# Subtle ornate tabletop playmat border & corner brass flourishes
-	draw_rect(r.grow(-4.0), Color(0.32, 0.27, 0.18, 0.40), false, 1.5)
-	draw_rect(r.grow(-9.0), Color(0.24, 0.34, 0.30, 0.25), false, 1.0)
+	draw_rect(r.grow(-4.0), Color(0.32, 0.27, 0.18, 0.40), false, 1.5, true)
+	draw_rect(r.grow(-9.0), Color(0.24, 0.34, 0.30, 0.25), false, 1.0, true)
 
 	# Draw spatial connection pathways between in-play locations
 	for conn: Dictionary in _connections_to_draw:
@@ -112,7 +112,7 @@ func _draw() -> void:
 		draw_line(p1, p2, Color(line_col.r, line_col.g, line_col.b, 0.22), width + 6.0, true)
 		draw_line(p1, p2, line_col, width, true)
 		var mid: Vector2 = (p1 + p2) * 0.5
-		draw_circle(mid, 5.0 if active_move else 3.5, line_col)
+		draw_circle(mid, 5.0 if active_move else 3.5, line_col, true, -1.0, true)
 
 
 func _rebuild_board() -> void:

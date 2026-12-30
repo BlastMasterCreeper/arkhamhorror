@@ -31,6 +31,7 @@ var _drag_started: bool = false
 var _art_cache: CardArtCache = null
 var _shadow_panel: Panel
 var _frame_panel: PanelContainer
+var _border_overlay: Panel
 var _art_rect: TextureRect
 var _fallback_box: VBoxContainer
 var _fallback_title: Label
@@ -68,7 +69,7 @@ func _process(delta: float) -> void:
 		_pulse_time += delta * 3.4
 		var pulse: float = 0.72 + 0.28 * sin(_pulse_time)
 		var col: Color = Color(0.98, 0.84, 0.32) if is_selected else glow_color
-		var style: StyleBoxFlat = _frame_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		var style: StyleBoxFlat = _border_overlay.get_theme_stylebox("panel") as StyleBoxFlat if _border_overlay != null else null
 		if style != null:
 			style.border_color = Color(col.r, col.g, col.b, pulse)
 			style.shadow_color = Color(col.r, col.g, col.b, 0.42 * pulse)
@@ -438,6 +439,9 @@ func _build_visuals() -> void:
 	var sh: StyleBoxFlat = StyleBoxFlat.new()
 	sh.bg_color = Color(0.0, 0.0, 0.0, 0.55)
 	sh.set_corner_radius_all(9)
+	sh.corner_detail = 16
+	sh.anti_aliasing = true
+	sh.anti_aliasing_size = 1.25
 	_shadow_panel.add_theme_stylebox_override("panel", sh)
 	add_child(_shadow_panel)
 
@@ -447,27 +451,28 @@ func _build_visuals() -> void:
 	_frame_panel.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	var fs: StyleBoxFlat = StyleBoxFlat.new()
 	fs.bg_color = Color(0.10, 0.09, 0.08)
-	fs.border_color = Color(0.38, 0.34, 0.26)
-	fs.set_border_width_all(2)
+	fs.set_border_width_all(0)
 	fs.set_corner_radius_all(8)
-	fs.content_margin_left = 2
-	fs.content_margin_right = 2
-	fs.content_margin_top = 2
-	fs.content_margin_bottom = 2
+	fs.corner_detail = 16
+	fs.anti_aliasing = true
+	fs.content_margin_left = 1
+	fs.content_margin_right = 1
+	fs.content_margin_top = 1
+	fs.content_margin_bottom = 1
 	_frame_panel.add_theme_stylebox_override("panel", fs)
 	add_child(_frame_panel)
 
 	var inner: Control = Control.new()
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.clip_contents = true
+	inner.clip_contents = false
 	_frame_panel.add_child(inner)
 
 	_art_rect = TextureRect.new()
 	_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(_art_rect)
 
@@ -475,7 +480,7 @@ func _build_visuals() -> void:
 	_fallback_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fallback_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_fallback_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_fallback_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_fallback_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_fallback_frame.modulate = Color(0.75, 0.75, 0.78, 0.82)
 	_fallback_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fallback_frame.visible = false
@@ -489,7 +494,7 @@ func _build_visuals() -> void:
 
 	_fallback_type = Label.new()
 	_fallback_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fallback_type.add_theme_font_size_override("font_size", 11)
+	CardFonts.apply_hei(_fallback_type, 11)
 	_fallback_type.modulate = Color(0.84, 0.72, 0.48)
 	_fallback_type.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fallback_box.add_child(_fallback_type)
@@ -497,7 +502,7 @@ func _build_visuals() -> void:
 	_fallback_title = Label.new()
 	_fallback_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fallback_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_fallback_title.add_theme_font_size_override("font_size", 14)
+	CardFonts.apply_hei(_fallback_title, 14)
 	_fallback_title.modulate = Color(0.95, 0.92, 0.84)
 	_fallback_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fallback_box.add_child(_fallback_title)
@@ -509,7 +514,7 @@ func _build_visuals() -> void:
 	_zh_ribbon.offset_bottom = 0
 	_zh_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rs: StyleBoxFlat = StyleBoxFlat.new()
-	rs.bg_color = Color(0.05, 0.06, 0.09, 0.84)
+	rs.bg_color = Color(0.05, 0.06, 0.09, 0.86)
 	rs.content_margin_left = 4
 	rs.content_margin_right = 4
 	rs.content_margin_top = 2
@@ -520,10 +525,25 @@ func _build_visuals() -> void:
 	_zh_label = Label.new()
 	_zh_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_zh_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_zh_label.add_theme_font_size_override("font_size", 11)
+	CardFonts.apply_hei(_zh_label, 11)
 	_zh_label.modulate = Color(0.96, 0.93, 0.82)
 	_zh_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_zh_ribbon.add_child(_zh_label)
+
+	# Anti-aliased top border frame drawn ABOVE stencil-clipped card art (eliminates rotated edge seams)
+	_border_overlay = Panel.new()
+	_border_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_border_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bs: StyleBoxFlat = StyleBoxFlat.new()
+	bs.draw_center = false
+	bs.border_color = Color(0.38, 0.34, 0.26)
+	bs.set_border_width_all(2)
+	bs.set_corner_radius_all(8)
+	bs.corner_detail = 16
+	bs.anti_aliasing = true
+	bs.anti_aliasing_size = 1.25
+	_border_overlay.add_theme_stylebox_override("panel", bs)
+	add_child(_border_overlay)
 
 	# Exhausted overlay tag
 	_exhausted_stamp = Label.new()
@@ -620,7 +640,7 @@ func _refresh_visual_state() -> void:
 
 
 func _apply_border_and_exhaust() -> void:
-	var style: StyleBoxFlat = _frame_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var style: StyleBoxFlat = _border_overlay.get_theme_stylebox("panel") as StyleBoxFlat if _border_overlay != null else null
 	if style != null:
 		if is_selected:
 			style.border_color = Color(0.98, 0.84, 0.30)

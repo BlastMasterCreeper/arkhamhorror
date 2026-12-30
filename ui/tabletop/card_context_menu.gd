@@ -506,6 +506,7 @@ func _build_inspector_modal() -> void:
 	afs.border_color = Color(0.42, 0.36, 0.24)
 	afs.set_border_width_all(1)
 	afs.set_corner_radius_all(10)
+	afs.corner_detail = 16
 	_insp_art_frame.add_theme_stylebox_override("panel", afs)
 	split.add_child(_insp_art_frame)
 
@@ -513,7 +514,7 @@ func _build_inspector_modal() -> void:
 	_insp_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_insp_art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_insp_art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_insp_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_insp_art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_insp_art_frame.add_child(_insp_art_rect)
 
 	var right_v: VBoxContainer = VBoxContainer.new()

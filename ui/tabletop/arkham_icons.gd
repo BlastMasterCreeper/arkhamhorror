@@ -5,6 +5,7 @@ extends RefCounted
 ## 全部码位均经字形实图与 TTF `post` 表双重核验，零猜测。
 
 const FONT_PATH: String = "res://assets/fonts/arkham_icon3.ttf"
+const CRISP_FONT_PATH: String = "res://__card_fonts/arkham_icon3_crisp.tres"
 
 ## 符号名 -> `arkham_icon3.ttf` 对应字符
 const GLYPHS: Dictionary = {
@@ -106,22 +107,32 @@ static var _cached_font: Font = null
 static func icon_font() -> Font:
 	if _cached_font != null:
 		return _cached_font
-	if ResourceLoader.exists(FONT_PATH):
+	var ff: FontFile = FontFile.new()
+	var bytes: PackedByteArray = PackedByteArray()
+	if FileAccess.file_exists(FONT_PATH):
+		bytes = FileAccess.get_file_as_bytes(FONT_PATH)
+	if not bytes.is_empty():
+		ff.data = bytes
+	elif ff.load_dynamic_font(FONT_PATH) != OK and ResourceLoader.exists(FONT_PATH):
 		var res: Resource = ResourceLoader.load(FONT_PATH)
 		if res is Font:
 			_cached_font = res as Font
 			return _cached_font
-	var ff: FontFile = FontFile.new()
-	var err: Error = ff.load_dynamic_font(FONT_PATH)
-	if err == OK:
-		_cached_font = ff
-	else:
-		# Fallback raw bytes load when running before editor import
-		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(FONT_PATH)
-		if not bytes.is_empty():
-			ff.data = bytes
-			_cached_font = ff
+	ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	ff.hinting = TextServer.HINTING_NONE
+	ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	ff.generate_mipmaps = false
+	ff.disable_embedded_bitmaps = true
+	ff.multichannel_signed_distance_field = false
+	ff.oversampling = 0.0
+	ff.take_over_path(CRISP_FONT_PATH)
+	_cached_font = ff
 	return _cached_font
+
+
+static func icon_font_path() -> String:
+	var f: Font = icon_font()
+	return CRISP_FONT_PATH if f is FontFile else FONT_PATH
 
 
 static func glyph(icon_name: String) -> String:
@@ -160,7 +171,7 @@ static func bb(icon_name: String, font_size: int = 0, color_hex: String = "") ->
 	if g == "":
 		return ""
 	var col: String = color_hex if color_hex != "" else str(DEFAULT_COLORS.get(icon_name, ""))
-	var inner: String = "[font=%s]%s[/font]" % [FONT_PATH, g]
+	var inner: String = "[font=%s]%s[/font]" % [icon_font_path(), g]
 	if font_size > 0:
 		inner = "[font_size=%d]%s[/font_size]" % [font_size, inner]
 	if col != "":
