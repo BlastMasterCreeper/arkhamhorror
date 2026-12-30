@@ -4,13 +4,15 @@ extends RefCounted
 ## 诡镇奇谈简中官方版式字体管理（高清锐利渲染）：
 ## - 标题：汉仪小隶书简（hy_xiaolishu.ttf）
 ## - 正文：仿宋（simfang_lcg.ttf） / 风味文本：仿宋斜体（simfang_lcg_italic.ttf）
-## - 黑体（粗体关键词、数据条、界面次级信息）：思源黑体 Regular（source_han_sans_sc_regular.otf）
+## - 黑体（粗体关键词、数据条、加粗重点）：思源黑体 Bold（source_han_sans_sc_bold.otf）
+## - 界面次级无衬线（副标题/元信息/提示）：思源黑体 Regular（source_han_sans_sc_regular.otf）
 ## - 特性（特性行与正文内联 [[特性]]）：方正舒体（fz_shuti.ttf）
 
 const PATH_TITLE := "res://assets/fonts/hy_xiaolishu.ttf"
 const PATH_BODY := "res://assets/fonts/simfang_lcg.ttf"
 const PATH_BODY_ITALIC := "res://assets/fonts/simfang_lcg_italic.ttf"
-const PATH_HEI := "res://assets/fonts/source_han_sans_sc_regular.otf"
+const PATH_HEI_BOLD := "res://assets/fonts/source_han_sans_sc_bold.otf"
+const PATH_HEI_REGULAR := "res://assets/fonts/source_han_sans_sc_regular.otf"
 const PATH_TRAIT := "res://assets/fonts/fz_shuti.ttf"
 
 static var _initialized: bool = false
@@ -19,7 +21,8 @@ static var _body_font: FontFile = null
 static var _body_crisp_font: Font = null
 static var _body_italic_font: FontFile = null
 static var _body_italic_crisp_font: Font = null
-static var _hei_font: FontFile = null
+static var _hei_bold_font: FontFile = null
+static var _hei_regular_font: FontFile = null
 static var _trait_font: FontFile = null
 
 
@@ -77,8 +80,8 @@ static func _ensure_loaded() -> void:
 	var win_fonts: String = "C:/Windows/Fonts/"
 	var tpl_fonts: String = "G:/arkham horror/DIY/模板/Arkham Horror LCG card template by BlastMaster 3.0 - 副本/字体/中文/"
 
-	_hei_font = _load_sharp_font(
-		PATH_HEI,
+	_hei_regular_font = _load_sharp_font(
+		PATH_HEI_REGULAR,
 		PackedStringArray([
 			tpl_fonts + "思源黑体/SourceHanSansSC-Regular.otf",
 			user_fonts + "SourceHanSansSC-Regular.otf",
@@ -87,9 +90,26 @@ static func _ensure_loaded() -> void:
 		TextServer.HINTING_LIGHT
 	)
 
+	var reg_fb: Array[Font] = []
+	if _hei_regular_font != null:
+		reg_fb.append(_hei_regular_font)
+
+	_hei_bold_font = _load_sharp_font(
+		PATH_HEI_BOLD,
+		PackedStringArray([
+			tpl_fonts + "思源黑体/SourceHanSansSC-Bold.otf",
+			user_fonts + "SourceHanSansSC-Bold.otf",
+			user_fonts + "SourceHanSansCN-Bold-2.otf",
+		]),
+		TextServer.HINTING_LIGHT,
+		reg_fb
+	)
+
 	var hei_fb: Array[Font] = []
-	if _hei_font != null:
-		hei_fb.append(_hei_font)
+	if _hei_regular_font != null:
+		hei_fb.append(_hei_regular_font)
+	elif _hei_bold_font != null:
+		hei_fb.append(_hei_bold_font)
 
 	_title_font = _load_sharp_font(
 		PATH_TITLE,
@@ -116,8 +136,8 @@ static func _ensure_loaded() -> void:
 	var body_fb: Array[Font] = []
 	if _body_font != null:
 		body_fb.append(_body_font)
-	if _hei_font != null:
-		body_fb.append(_hei_font)
+	if _hei_regular_font != null:
+		body_fb.append(_hei_regular_font)
 
 	_body_italic_font = _load_sharp_font(
 		PATH_BODY_ITALIC,
@@ -146,14 +166,14 @@ static func _ensure_loaded() -> void:
 
 static func title_font() -> Font:
 	_ensure_loaded()
-	return _title_font if _title_font != null else _hei_font
+	return _title_font if _title_font != null else hei_font()
 
 
 static func body_font() -> Font:
 	_ensure_loaded()
 	if _body_crisp_font != null:
 		return _body_crisp_font
-	return _body_font if _body_font != null else _hei_font
+	return _body_font if _body_font != null else ui_sans_font()
 
 
 static func body_italic_font() -> Font:
@@ -165,14 +185,21 @@ static func body_italic_font() -> Font:
 	return body_font()
 
 
+## 黑体（思源黑体 Bold）：用于卡牌粗体关键词（显现/强制/猎物/调查等）与强调文本。
 static func hei_font() -> Font:
 	_ensure_loaded()
-	return _hei_font
+	return _hei_bold_font if _hei_bold_font != null else _hei_regular_font
+
+
+## 次级界面无衬线（思源黑体 Regular）：用于副标题、英文原名、状态与操作提示。
+static func ui_sans_font() -> Font:
+	_ensure_loaded()
+	return _hei_regular_font if _hei_regular_font != null else _hei_bold_font
 
 
 static func trait_font() -> Font:
 	_ensure_loaded()
-	return _trait_font if _trait_font != null else _hei_font
+	return _trait_font if _trait_font != null else hei_font()
 
 
 ## 为卡牌标题 Label 应用「汉仪小隶书简」与清晰字号。
@@ -188,7 +215,7 @@ static func apply_title(lbl: Label, size_px: int = 28) -> void:
 
 ## 为副标题 / 英文名 / 元信息 / 提示 Label 应用「思源黑体 Regular」。
 static func apply_hei(lbl: Label, size_px: int = 14) -> void:
-	var f: Font = hei_font()
+	var f: Font = ui_sans_font()
 	if f != null:
 		lbl.add_theme_font_override("font", f)
 	lbl.add_theme_font_size_override("font_size", size_px)
@@ -196,7 +223,7 @@ static func apply_hei(lbl: Label, size_px: int = 14) -> void:
 
 ## 为卡牌规则正文 RichTextLabel 完整配置四套官方字体与舒适行距：
 ## - normal  -> 仿宋（正文）
-## - bold    -> 思源黑体 Regular（黑体关键词 / 数据条 / 行动词）
+## - bold    -> 思源黑体 Bold（黑体关键词 / 数据条 / 行动词）
 ## - italics -> 仿宋斜体（风味文本）
 ## - bold_italics -> 方正舒体（特性行与正文 [[特性]]）
 static func apply_card_body(rt: RichTextLabel, body_size: int = 18) -> void:

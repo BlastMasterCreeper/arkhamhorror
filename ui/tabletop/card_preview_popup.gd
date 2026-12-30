@@ -126,16 +126,17 @@ func show_preview(
 		if not tok_parts.is_empty():
 			body_lines.append("\n[color=#f2d16b][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
+	_body_lbl.size = Vector2(info_w - 28.0, 0.0)
 	_body_lbl.text = "\n".join(body_lines)
 	_hint_lbl.text = "提示：右键卡牌可打开操作菜单、放大检视或翻面" if can_flip else "提示：右键卡牌可打开操作菜单与放大检视"
 	_hint_lbl.visible = true
 
 	visible = true
+	_root_panel.custom_minimum_size = Vector2(art_size.x + info_w + 36.0, art_size.y + 22.0)
+	_root_panel.size = Vector2.ZERO
 	_root_panel.reset_size()
-	var min_sz: Vector2 = _root_panel.get_combined_minimum_size()
-	var total_w: float = maxf(min_sz.x, art_size.x + info_w + 36.0)
-	var total_h: float = maxf(min_sz.y, art_size.y + 22.0)
-	_root_panel.size = Vector2(total_w, total_h)
+	var total_w: float = maxf(_root_panel.size.x, art_size.x + info_w + 36.0)
+	var total_h: float = maxf(_root_panel.size.y, art_size.y + 22.0)
 	var vp: Vector2 = get_viewport_rect().size
 
 	# Smart placement: try right of anchor, else left of anchor, strictly clamped & pixel-snapped!
