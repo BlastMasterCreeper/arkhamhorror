@@ -16,6 +16,9 @@ var _last_seen_test_str: String = ""
 var _refresh_seq: int = 0
 var _rendered_card_widgets: Dictionary = {} # card_id -> CardWidget
 
+const DETAIL_DOCK_WIDTH: float = 388.0
+const DETAIL_SAFE_RIGHT: float = 402.0
+
 # Top HUD Bar
 var _round_pill_box: PanelContainer
 var _round_pill_lbl: Label
@@ -29,9 +32,10 @@ var _last_test_btn: Button
 var _status_lbl: Label
 var _auto_mode_opt: OptionButton
 
-# Middle Tabletop: Story Column + Spatial Location Board
-var _agenda_host: VBoxContainer
-var _act_host: VBoxContainer
+# Middle Tabletop: Horizontal Story Strip + Spatial Location Board
+var _agenda_host: HBoxContainer
+var _act_host: HBoxContainer
+var _act_advance_host: VBoxContainer
 var _ref_host: Control
 var _enc_pile_panel: PanelContainer
 var _enc_deck_lbl: Label
@@ -358,61 +362,73 @@ func _build_tabletop_ui() -> void:
 	restart_btn.pressed.connect(_restart_gathering)
 	top_h.add_child(restart_btn)
 
-	# ── 2. Middle Playmat (Left Story Column + Center-Right Spatial Map) ─────
-	var mid_margin: MarginContainer = MarginContainer.new()
-	mid_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid_margin.add_theme_constant_override("margin_left", 10)
-	mid_margin.add_theme_constant_override("margin_right", 10)
-	mid_margin.add_theme_constant_override("margin_top", 6)
-	mid_margin.add_theme_constant_override("margin_bottom", 6)
-	root_v.add_child(mid_margin)
+	# ── 2. Main Split Body: Left Tabletop Play Area + Right Fixed Card Detail Dock ──
+	var body_margin: MarginContainer = MarginContainer.new()
+	body_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_margin.add_theme_constant_override("margin_left", 8)
+	body_margin.add_theme_constant_override("margin_right", 8)
+	body_margin.add_theme_constant_override("margin_top", 6)
+	body_margin.add_theme_constant_override("margin_bottom", 6)
+	root_v.add_child(body_margin)
 
-	var mid_h: HBoxContainer = HBoxContainer.new()
-	mid_h.add_theme_constant_override("separation", 10)
-	mid_margin.add_child(mid_h)
+	var main_h: HBoxContainer = HBoxContainer.new()
+	main_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_h.add_theme_constant_override("separation", 10)
+	body_margin.add_child(main_h)
 
-	# Left Story Column (236px, structured vertical slots — ZERO overhanging action buttons!)
+	# Left Main Column (Horizontal Story Strip -> Spatial Location Map -> Player Cockpit)
+	var left_v: VBoxContainer = VBoxContainer.new()
+	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_v.add_theme_constant_override("separation", 6)
+	main_h.add_child(left_v)
+
+	# 2A. Horizontal Story & Encounter Strip (Agenda LEFT + Act RIGHT side-by-side!)
 	var story_panel: PanelContainer = _make_styled_panel(
-		Color(0.052, 0.064, 0.086, 0.86),
-		Color(0.36, 0.29, 0.20, 0.74),
-		1, 10, 10, 10, 8, 8
+		Color(0.052, 0.064, 0.086, 0.88),
+		Color(0.36, 0.29, 0.20, 0.78),
+		1, 10, 10, 10, 6, 6
 	)
-	story_panel.custom_minimum_size = Vector2(236, 0)
-	mid_h.add_child(story_panel)
+	story_panel.custom_minimum_size = Vector2(0, 138)
+	left_v.add_child(story_panel)
 
-	var story_scroll: ScrollContainer = ScrollContainer.new()
-	story_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	story_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	story_panel.add_child(story_scroll)
+	var story_h: HBoxContainer = HBoxContainer.new()
+	story_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	story_h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	story_h.add_theme_constant_override("separation", 10)
+	story_panel.add_child(story_h)
 
-	var story_v: VBoxContainer = VBoxContainer.new()
-	story_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	story_v.add_theme_constant_override("separation", 8)
-	story_scroll.add_child(story_v)
+	_agenda_host = HBoxContainer.new()
+	_agenda_host.alignment = BoxContainer.ALIGNMENT_CENTER
+	_agenda_host.add_theme_constant_override("separation", 6)
+	story_h.add_child(_agenda_host)
 
-	story_v.add_child(_mini_section("密谋与场景（右键检视）"))
+	_act_host = HBoxContainer.new()
+	_act_host.alignment = BoxContainer.ALIGNMENT_CENTER
+	_act_host.add_theme_constant_override("separation", 6)
+	story_h.add_child(_act_host)
 
-	_agenda_host = VBoxContainer.new()
-	_agenda_host.add_theme_constant_override("separation", 4)
-	story_v.add_child(_agenda_host)
+	_act_advance_host = VBoxContainer.new()
+	_act_advance_host.alignment = BoxContainer.ALIGNMENT_CENTER
+	_act_advance_host.add_theme_constant_override("separation", 4)
+	story_h.add_child(_act_advance_host)
 
-	_act_host = VBoxContainer.new()
-	_act_host.add_theme_constant_override("separation", 4)
-	story_v.add_child(_act_host)
-
-	var deck_row: HBoxContainer = HBoxContainer.new()
-	deck_row.add_theme_constant_override("separation", 8)
-	story_v.add_child(deck_row)
+	var story_sep: VSeparator = VSeparator.new()
+	story_h.add_child(story_sep)
 
 	_ref_host = Control.new()
-	_ref_host.custom_minimum_size = Vector2(68, 94)
-	deck_row.add_child(_ref_host)
+	_ref_host.custom_minimum_size = Vector2(82, 114)
+	_ref_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	story_h.add_child(_ref_host)
 
 	var enc_col: VBoxContainer = VBoxContainer.new()
-	enc_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enc_col.custom_minimum_size = Vector2(142, 0)
 	enc_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	enc_col.add_theme_constant_override("separation", 6)
-	deck_row.add_child(enc_col)
+	story_h.add_child(enc_col)
 
 	_enc_pile_panel = _make_styled_panel(Color(0.18, 0.09, 0.12, 0.92), Color(0.64, 0.28, 0.34), 1, 8, 8, 8, 6, 6)
 	enc_col.add_child(_enc_pile_panel)
@@ -447,7 +463,17 @@ func _build_tabletop_ui() -> void:
 	_enc_discard_btn.pressed.connect(func() -> void: _open_pile_viewer("encounter_discard"))
 	enc_col.add_child(_enc_discard_btn)
 
-	# Center-Right Spatial Location Board
+	var story_hint: Label = Label.new()
+	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停任意卡牌在右侧固定详情栏阅读完整译文"
+	story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	story_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	CardFonts.apply_hei(story_hint, 11)
+	story_hint.modulate = Color(0.62, 0.66, 0.72, 0.78)
+	story_h.add_child(story_hint)
+
+	# 2B. Spatial Location Board
 	_location_board = LocationBoard.new()
 	_location_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_location_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -457,29 +483,29 @@ func _build_tabletop_ui() -> void:
 	_location_board.card_right_clicked_at.connect(_on_card_right_clicked_at)
 	_location_board.window_entry_triggered.connect(_on_window_entry_direct)
 	_location_board.aside_pile_clicked.connect(func() -> void: _open_pile_viewer("set_aside"))
-	mid_h.add_child(_location_board)
+	left_v.add_child(_location_board)
 
-	# ── 3. Bottom Player Cockpit (356px, clearly partitioned 3-column cockpit) ─
+	# ── 3. Bottom Player Cockpit (336px, clearly partitioned 3-column cockpit) ─
 	var cockpit: PanelContainer = _make_styled_panel(
 		Color(0.045, 0.056, 0.076, 0.95),
 		Color(0.42, 0.34, 0.22, 0.86),
-		1, 0, 10, 10, 7, 7
+		1, 10, 8, 8, 6, 6
 	)
-	cockpit.custom_minimum_size = Vector2(0, 356)
-	root_v.add_child(cockpit)
+	cockpit.custom_minimum_size = Vector2(0, 336)
+	left_v.add_child(cockpit)
 
 	var cock_h: HBoxContainer = HBoxContainer.new()
-	cock_h.add_theme_constant_override("separation", 10)
+	cock_h.add_theme_constant_override("separation", 8)
 	cockpit.add_child(cock_h)
 
-	# 3A. Left: Investigator Portrait, Action Pips, Stats & Player Piles (246px)
+	# 3A. Left: Investigator Portrait, Action Pips, Stats & Player Piles (232px)
 	var inv_col: VBoxContainer = VBoxContainer.new()
-	inv_col.custom_minimum_size = Vector2(246, 0)
-	inv_col.add_theme_constant_override("separation", 6)
+	inv_col.custom_minimum_size = Vector2(232, 0)
+	inv_col.add_theme_constant_override("separation", 5)
 	cock_h.add_child(inv_col)
 
 	_roland_card_host = Control.new()
-	_roland_card_host.custom_minimum_size = Vector2(242, 166)
+	_roland_card_host.custom_minimum_size = Vector2(228, 154)
 	inv_col.add_child(_roland_card_host)
 
 	var pips_panel: PanelContainer = _make_styled_panel(Color(0.08, 0.10, 0.14), Color(0.38, 0.31, 0.19), 1, 8, 8, 8, 4, 4)
@@ -543,9 +569,9 @@ func _build_tabletop_ui() -> void:
 	center_cock.add_theme_constant_override("separation", 6)
 	cock_h.add_child(center_cock)
 
-	# Upper Tier (160px): Play Area (62%) + Threat Area (38%), both horizontally scrollable with dedicated footer slots!
+	# Upper Tier (148px): Play Area (58%) + Threat Area (42%), both horizontally scrollable with dedicated footer slots!
 	var field_strip: HBoxContainer = HBoxContainer.new()
-	field_strip.custom_minimum_size = Vector2(0, 160)
+	field_strip.custom_minimum_size = Vector2(0, 148)
 	field_strip.add_theme_constant_override("separation", 8)
 	center_cock.add_child(field_strip)
 
@@ -631,9 +657,9 @@ func _build_tabletop_ui() -> void:
 	_hand_fan.card_drag_started.connect(_on_hand_card_drag_started)
 	hand_overlay_host.add_child(_hand_fan)
 
-	# 3C. Right: Structured Investigator Action Dock (236px)
+	# 3C. Right: Structured Investigator Action Dock (208px)
 	var dock_panel: PanelContainer = _make_styled_panel(Color(0.056, 0.074, 0.102, 0.94), Color(0.38, 0.32, 0.21), 1, 8, 8, 8, 6, 6)
-	dock_panel.custom_minimum_size = Vector2(236, 0)
+	dock_panel.custom_minimum_size = Vector2(208, 0)
 	cock_h.add_child(dock_panel)
 
 	var dock_v: VBoxContainer = VBoxContainer.new()
@@ -669,9 +695,22 @@ func _build_tabletop_ui() -> void:
 	_end_turn_btn.pressed.connect(_on_end_turn_pressed)
 	dock_v.add_child(_end_turn_btn)
 
-	# ── 4. Top-Layer Overlays, Motion Layer, Right-Click Menu & Preview ──────
+	# ── 3D. Right Fixed Card Detail Sidebar (Docked Mode — NEVER overlaps or gets occluded!) ──
+	_preview_popup = CardPreviewPopup.new()
+	_preview_popup.bind_art_cache(_art_cache)
+	_preview_popup.set_docked_mode(true)
+	_preview_popup.custom_minimum_size = Vector2(DETAIL_DOCK_WIDTH, 0)
+	_preview_popup.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview_popup.inspect_requested.connect(func(cid: String, did: String, bf: bool) -> void:
+		if _context_menu != null:
+			_context_menu.open_inspector(cid, did, bf, _view_state)
+	)
+	main_h.add_child(_preview_popup)
+
+	# ── 4. Top-Layer Overlays, Motion Layer & Right-Click Menu ───────────────
 	_interaction_panel = InteractionPanel.new()
 	_interaction_panel.bind_art_cache(_art_cache)
+	_interaction_panel.set_right_safe_margin(DETAIL_SAFE_RIGHT)
 	_interaction_panel.answer_submitted.connect(_on_interaction_answer_submitted)
 	_interaction_panel.timeout_requested.connect(_on_interaction_timeout_requested)
 	_interaction_panel.auto_dwell_showcased.connect(func(cid: String) -> void:
@@ -692,11 +731,8 @@ func _build_tabletop_ui() -> void:
 
 	_motion_layer = CardMotionLayer.new()
 	_motion_layer.bind_art_cache(_art_cache)
+	_motion_layer.right_safe_margin = DETAIL_SAFE_RIGHT
 	add_child(_motion_layer)
-
-	_preview_popup = CardPreviewPopup.new()
-	_preview_popup.bind_art_cache(_art_cache)
-	add_child(_preview_popup)
 
 	_context_menu = CardContextMenu.new()
 	_context_menu.bind_art_cache(_art_cache)
@@ -710,8 +746,8 @@ func _build_tabletop_ui() -> void:
 func _build_chaos_drawer() -> void:
 	_chaos_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.62, 0.48, 0.84), 2, 10, 14, 14, 10, 10)
 	_chaos_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_chaos_drawer.offset_left = -460
-	_chaos_drawer.offset_right = -40
+	_chaos_drawer.offset_left = -820
+	_chaos_drawer.offset_right = -410
 	_chaos_drawer.offset_top = 50
 	_chaos_drawer.custom_minimum_size = Vector2(410, 0)
 	_chaos_drawer.z_index = 115
@@ -743,9 +779,9 @@ func _build_chaos_drawer() -> void:
 func _build_log_drawer() -> void:
 	_log_drawer = _make_styled_panel(Color(0.055, 0.065, 0.09, 0.96), Color(0.76, 0.64, 0.36), 2, 10, 12, 12, 10, 10)
 	_log_drawer.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_log_drawer.offset_left = -390
+	_log_drawer.offset_left = -800
 	_log_drawer.offset_top = 50
-	_log_drawer.offset_right = -10
+	_log_drawer.offset_right = -410
 	_log_drawer.offset_bottom = -12
 	_log_drawer.z_index = 120
 	_log_drawer.visible = false
@@ -787,8 +823,8 @@ func _build_log_drawer() -> void:
 func _build_debug_drawer() -> void:
 	_debug_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.45, 0.52, 0.64), 2, 10, 12, 12, 10, 10)
 	_debug_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_debug_drawer.offset_left = -300
-	_debug_drawer.offset_right = -12
+	_debug_drawer.offset_left = -700
+	_debug_drawer.offset_right = -410
 	_debug_drawer.offset_top = 50
 	_debug_drawer.z_index = 125
 	_debug_drawer.visible = false
@@ -927,6 +963,8 @@ func _refresh_view(animate_transitions: bool = true) -> void:
 	if _chaos_drawer.visible:
 		_render_chaos_drawer()
 	_render_resolution_if_done()
+	if _preview_popup != null:
+		_preview_popup.refresh_view_state(_view_state)
 
 	var pending_var: Variant = _view_state.get("pending_interaction", null)
 	if pending_var is Dictionary and not (pending_var as Dictionary).is_empty():
@@ -1085,6 +1123,7 @@ func _render_top_hud() -> void:
 func _render_story_dock() -> void:
 	_clear_children(_agenda_host)
 	_clear_children(_act_host)
+	_clear_children(_act_advance_host)
 	_clear_children(_ref_host)
 
 	var cards_dict: Dictionary = _view_state.get("cards", {}) as Dictionary
@@ -1093,7 +1132,7 @@ func _render_story_dock() -> void:
 	var enabled_map: Dictionary = _enabled_window_entries()
 	var pi_id: String = _active_player_window_id()
 
-	# Agenda Card Slot (210x138 — plain text threshold only, physical doom tokens rendered ON card when doom > 0!)
+	# Horizontal Story Strip: Agenda (LEFT, 186x122) + Act (RIGHT, 186x122) side-by-side!
 	if agenda_id != "" and cards_dict.has(agenda_id):
 		var ainfo: Dictionary = cards_dict[agenda_id] as Dictionary
 		var adef: String = str(ainfo.get("definition_id", "01105"))
@@ -1111,7 +1150,7 @@ func _render_story_dock() -> void:
 		var cw: CardWidget = CardWidget.new()
 		cw.hover_scale = 1.03
 		_agenda_host.add_child(cw)
-		cw.setup(agenda_id, adef, _art_cache, Vector2(210, 138), false, true)
+		cw.setup(agenda_id, adef, _art_cache, Vector2(186, 122), false, true)
 		_rendered_card_widgets[agenda_id] = cw
 		var danger: bool = thresh > 0 and total_doom >= thresh - 1
 		cw.set_visual_flags(danger, Color(0.94, 0.30, 0.44), false, false)
@@ -1122,11 +1161,10 @@ func _render_story_dock() -> void:
 			thresh_txt,
 			Color(0.46, 0.16, 0.24, 0.96)
 		)
-		# Physical doom tokens actually placed ON Agenda appear on the card face ONLY when > 0
 		cw.set_physical_tokens(atoks)
 		_wire_card_hover(cw)
 
-	# Act Card Slot (210x138 — plain text clue threshold only, NO clue token icon on threshold!)
+	# Act Card Slot (186x122, placed directly to the RIGHT of Agenda horizontally!)
 	if act_id != "" and cards_dict.has(act_id):
 		var cinfo: Dictionary = cards_dict[act_id] as Dictionary
 		var cdef: String = str(cinfo.get("definition_id", "01108"))
@@ -1142,7 +1180,7 @@ func _render_story_dock() -> void:
 		var cw: CardWidget = CardWidget.new()
 		cw.hover_scale = 1.03
 		_act_host.add_child(cw)
-		cw.setup(act_id, cdef, _art_cache, Vector2(210, 138), false, true)
+		cw.setup(act_id, cdef, _art_cache, Vector2(186, 122), false, true)
 		_rendered_card_widgets[act_id] = cw
 		cw.set_visual_flags(can_adv, Color(0.98, 0.84, 0.32), false, false)
 		var progress_tag: String = ("线索需求 %d/%d" % [inv_clues, clue_req]) if clue_req > 0 else "目标：击败祭司"
@@ -1155,17 +1193,17 @@ func _render_story_dock() -> void:
 		cw.set_physical_tokens(ctoks)
 		if can_adv:
 			cw.card_clicked.connect(func(_c: String, _d: String) -> void: _on_window_entry_direct(pi_id, adv_eid))
-			var adv_btn: Button = _make_hud_btn("✦ 推进当前场景！", Color(0.64, 0.46, 0.12), Color(0.98, 0.84, 0.34))
-			adv_btn.custom_minimum_size = Vector2(210, 28)
+			var adv_btn: Button = _make_hud_btn("✦ 推进\n当前场景！", Color(0.64, 0.46, 0.12), Color(0.98, 0.84, 0.34))
+			adv_btn.custom_minimum_size = Vector2(96, 68)
 			adv_btn.pressed.connect(func() -> void: _on_window_entry_direct(pi_id, adv_eid))
-			_act_host.add_child(adv_btn)
+			_act_advance_host.add_child(adv_btn)
 		_wire_card_hover(cw)
 
 	# Scenario Reference Mini Card (01104)
 	var ref_cw: CardWidget = CardWidget.new()
 	ref_cw.hover_scale = 1.05
 	_ref_host.add_child(ref_cw)
-	ref_cw.setup("c_ref", "01104", _art_cache, Vector2(68, 94), false, false)
+	ref_cw.setup("c_ref", "01104", _art_cache, Vector2(82, 114), false, false)
 	_rendered_card_widgets["c_ref"] = ref_cw
 	_wire_card_hover(ref_cw)
 
@@ -1202,11 +1240,11 @@ func _render_player_cockpit() -> void:
 	var resources: int = int(inv.get("resources", 0))
 	var clues: int = int(inv.get("clues", 0))
 
-	# Investigator Portrait Card (240x164)
+	# Investigator Portrait Card (226x152)
 	var rcw: CardWidget = CardWidget.new()
 	rcw.hover_scale = 1.03
 	_roland_card_host.add_child(rcw)
-	rcw.setup(inv_id, inv_def, _art_cache, Vector2(240, 164), false, false)
+	rcw.setup(inv_id, inv_def, _art_cache, Vector2(226, 152), false, false)
 	_rendered_card_widgets[inv_id] = rcw
 	_wire_card_hover(rcw)
 
@@ -1836,7 +1874,9 @@ func _build_action_confirm_bar() -> void:
 	_confirm_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_confirm_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_confirm_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_confirm_bar.offset_bottom = -364
+	_confirm_bar.offset_left = -DETAIL_SAFE_RIGHT * 0.5
+	_confirm_bar.offset_right = -DETAIL_SAFE_RIGHT * 0.5
+	_confirm_bar.offset_bottom = -346
 	_confirm_bar.custom_minimum_size = Vector2(460, 0)
 	_confirm_bar.z_index = 105
 	_confirm_bar.visible = false
@@ -1884,7 +1924,9 @@ func _build_drag_drop_banner() -> void:
 	_drag_drop_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_drag_drop_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_drag_drop_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_drag_drop_banner.offset_bottom = -370
+	_drag_drop_banner.offset_left = -DETAIL_SAFE_RIGHT * 0.5
+	_drag_drop_banner.offset_right = -DETAIL_SAFE_RIGHT * 0.5
+	_drag_drop_banner.offset_bottom = -352
 	_drag_drop_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag_drop_banner.z_index = 190
 	_drag_drop_banner.visible = false

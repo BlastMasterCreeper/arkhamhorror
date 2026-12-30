@@ -8,6 +8,7 @@ extends Control
 ## - 所有 Tween 均绑定到独立视觉替身并配合 WeakRef，快速操作或刷新绝不产生悬空捕获报错。
 
 var _art_cache: CardArtCache = null
+var right_safe_margin: float = 0.0
 var _prev_cards: Dictionary = {} # card_id -> {region_id, place, def_id, card_type, rect, tokens}
 var _prev_inv_loc: String = ""
 var _prev_inv_loc_rect: Rect2 = Rect2()
@@ -467,13 +468,14 @@ func _spawn_card_flight(mv: Dictionary, delay: float, modal_open: bool) -> void:
 			_active_dwell_finishers.erase(finish_cb)
 			finish_cb.call()
 		)
-		# 3-Phase Non-Blocking Side-Lane Showcase: Glide to Right-Edge Lane -> Dwell -> Glide to Destination!
+		# 3-Phase Non-Blocking Side-Lane Showcase: Glide to Play-Area Right-Edge Lane -> Dwell -> Glide to Destination!
 		var vp: Vector2 = get_viewport_rect().size
-		var stage_center: Vector2 = Vector2(vp.x - 118.0, clampf(vp.y * 0.34, 175.0, 290.0))
+		var lane_x: float = vp.x - right_safe_margin - 112.0
+		var stage_center: Vector2 = Vector2(lane_x, clampf(vp.y * 0.36, 195.0, 310.0))
 		if is_enemy_defeat:
 			stage_center = start_center - Vector2(0.0, 20.0)
 		elif modal_open:
-			stage_center = Vector2(vp.x - 108.0, clampf(vp.y * 0.44, 210.0, 360.0))
+			stage_center = Vector2(lane_x, clampf(vp.y * 0.44, 210.0, 360.0))
 		var stage_scale: Vector2 = Vector2(1.0, 1.0) if not is_enemy_defeat else Vector2(0.90, 0.90)
 		var enter_dur: float = 0.26 if is_enemy_defeat else 0.40
 		var exit_dur: float = 0.44
@@ -598,8 +600,9 @@ func _spawn_inplace_activation_dwell(
 	ghost.add_child(cap_pill)
 
 	var vp: Vector2 = get_viewport_rect().size
-	var start_c: Vector2 = src_rect.get_center() if src_rect.size.x > 4.0 else Vector2(vp.x - 118.0, 260.0)
-	var stage_c: Vector2 = Vector2(vp.x - 118.0, clampf(vp.y * 0.34, 175.0, 290.0))
+	var lane_x: float = vp.x - right_safe_margin - 112.0
+	var start_c: Vector2 = src_rect.get_center() if src_rect.size.x > 4.0 else Vector2(lane_x, 260.0)
+	var stage_c: Vector2 = Vector2(lane_x, clampf(vp.y * 0.36, 195.0, 310.0))
 
 	ghost.pivot_offset = render_size * 0.5
 	ghost.position = start_c - render_size * 0.5

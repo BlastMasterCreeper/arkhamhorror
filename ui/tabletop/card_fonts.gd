@@ -242,6 +242,14 @@ static func apply_hei(lbl: Label, size_px: int = 14) -> void:
 	lbl.add_theme_font_size_override("font_size", size_px)
 
 
+## 为按钮应用「思源黑体 Regular」。
+static func apply_hei_btn(btn: Button, size_px: int = 12) -> void:
+	var f: Font = ui_sans_font()
+	if f != null:
+		btn.add_theme_font_override("font", f)
+	btn.add_theme_font_size_override("font_size", size_px)
+
+
 ## 为卡牌规则正文 RichTextLabel 完整配置四套官方字体与舒适行距：
 ## - normal  -> 仿宋（正文）
 ## - bold    -> 思源黑体 Bold（黑体关键词 / 数据条 / 行动词）

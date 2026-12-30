@@ -20,6 +20,7 @@ signal card_right_clicked(card_id: String, definition_id: String)
 signal card_right_clicked_at(card_id: String, definition_id: String, back_face: bool, screen_pos: Vector2)
 
 var _art_cache: CardArtCache = null
+var _right_safe_margin: float = 0.0
 var _backdrop: ColorRect
 var _center_host: CenterContainer
 var _top_host: MarginContainer
@@ -195,6 +196,19 @@ func bind_art_cache(cache: CardArtCache) -> void:
 	_art_cache = cache
 
 
+## 留出右侧固定详情栏安全区，确保所有模态弹窗与遮罩均只居中于左侧牌桌区，绝不遮挡或压暗右侧卡牌详情栏！
+func set_right_safe_margin(margin_px: float) -> void:
+	_right_safe_margin = maxf(0.0, margin_px)
+	if _backdrop != null:
+		_backdrop.offset_right = -_right_safe_margin
+	if _center_host != null:
+		_center_host.offset_right = -_right_safe_margin
+	if _top_host != null:
+		_top_host.offset_right = -_right_safe_margin
+		_top_host.add_theme_constant_override("margin_left", 42 if _right_safe_margin > 0.0 else 252)
+		_top_host.add_theme_constant_override("margin_right", 42 if _right_safe_margin > 0.0 else 248)
+
+
 func is_pick_candidate(entity_id: String) -> bool:
 	return visible and _pick_widgets.has(entity_id)
 
@@ -327,19 +341,22 @@ func _build_shell() -> void:
 	_backdrop.offset_top = 46
 	_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
 	_backdrop.visible = false
+	_backdrop.offset_right = -_right_safe_margin
 	add_child(_backdrop)
 
 	_center_host = CenterContainer.new()
 	_center_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center_host.offset_top = 46
+	_center_host.offset_right = -_right_safe_margin
 	_center_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_center_host)
 
 	_top_host = MarginContainer.new()
 	_top_host.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_top_host.offset_top = 52
-	_top_host.add_theme_constant_override("margin_left", 252)
-	_top_host.add_theme_constant_override("margin_right", 248)
+	_top_host.offset_right = -_right_safe_margin
+	_top_host.add_theme_constant_override("margin_left", 42 if _right_safe_margin > 0.0 else 252)
+	_top_host.add_theme_constant_override("margin_right", 42 if _right_safe_margin > 0.0 else 248)
 	_top_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_top_host)
 

@@ -160,12 +160,12 @@ func _rebuild_board() -> void:
 		return
 
 	var board_w: float = maxf(size.x, 580.0)
-	var board_h: float = maxf(size.y, 330.0)
+	var board_h: float = maxf(size.y, 320.0)
 
-	# Determine card size & spatial coordinates for The Gathering topology (reserving 30px footer!)
+	# Determine card size & spatial coordinates for The Gathering topology (reserving footer cleanly!)
 	var single_mode: bool = in_play.size() == 1
-	var card_size: Vector2 = Vector2(168, 234) if single_mode else Vector2(120, 166)
-	var footer_h: float = 30.0
+	var card_size: Vector2 = Vector2(160, 224) if single_mode else Vector2(96, 132)
+	var footer_h: float = 30.0 if single_mode else 28.0
 	var positions: Dictionary = _compute_layout(in_play, board_w, board_h, card_size, footer_h)
 
 	var inv_loc: String = ""
@@ -493,13 +493,14 @@ func _compute_layout(in_play: Array[Dictionary], w: float, h: float, card_size: 
 
 	if has_hallway:
 		var cx: float = w * 0.50
-		var cy: float = maxf(slot_h * 0.5 + 32.0, h * 0.50)
-		var dx: float = minf(276.0, w * 0.28)
-		var dy: float = minf(124.0, maxf(104.0, (h - slot_h - 46.0) * 0.46))
+		var cy: float = h * 0.50
+		var dx: float = minf(290.0, w * 0.27)
+		var max_dy: float = maxf(slot_h * 0.5 + 8.0, (h - slot_h - 18.0) * 0.5)
+		var dy: float = minf(114.0, max_dy)
 		var slot_map: Dictionary = {
 			"loc_hallway": Vector2(cx, cy),
-			"loc_attic": Vector2(cx - dx, cy - dy * 0.88),
-			"loc_cellar": Vector2(cx - dx, cy + dy * 0.88),
+			"loc_attic": Vector2(cx - dx, cy - dy),
+			"loc_cellar": Vector2(cx - dx, cy + dy),
 			"loc_parlor": Vector2(cx + dx, cy),
 			"loc_study": Vector2(cx, cy - dy),
 		}
@@ -511,7 +512,7 @@ func _compute_layout(in_play: Array[Dictionary], w: float, h: float, card_size: 
 				fallback_i += 1
 			var top_left: Vector2 = Vector2(center.x - card_size.x * 0.5, center.y - slot_h * 0.5)
 			top_left.x = clampf(top_left.x, 20.0, maxf(20.0, w - card_size.x - 20.0))
-			top_left.y = clampf(top_left.y, 34.0, maxf(34.0, h - slot_h - 10.0))
+			top_left.y = clampf(top_left.y, 10.0, maxf(10.0, h - slot_h - 8.0))
 			out[lid] = top_left
 		return out
 
