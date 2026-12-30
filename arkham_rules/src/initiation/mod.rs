@@ -65,12 +65,24 @@ pub enum PlayForm {
     FastWindow,
     /// Fast with when/after timing.
     FastTiming,
+    /// Effect-initiated immediate play (e.g. 01686 Old Book of Lore Lv.3): waives Play action.
+    Immediate,
 }
 
 impl PlayForm {
     pub fn waives_play_action(self) -> bool {
-        matches!(self, Self::FastWindow | Self::FastTiming)
+        matches!(self, Self::FastWindow | Self::FastTiming | Self::Immediate)
     }
+}
+
+/// Composition mode of a `constant` `rule: play_path` transform over the legal path set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum GrantMode {
+    /// Optional alternate route (Chuck 09072, Wendy's Amulet): appends transformed path(s) alongside existing ones.
+    #[default]
+    Branch,
+    /// Mandatory rewrite (01132 Easttown): transforms every matching existing path in-place (stacks cleanly, no bogus choice).
+    Override,
 }
 
 /// Investigator typed skills — folds change **investigator skill**, not bare test-result axis.
@@ -291,6 +303,135 @@ pub fn path_from_grant(grant: &AlternatePlayGrant, subject_id: impl Into<String>
         skill_modifiers: grant.skill_modifiers.clone(),
         opened_by: Some(grant.source_id.clone()),
     }
+}
+
+/// Unified `constant` `rule: play_path` transform (either `Branch` or `Override`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayPathTransform {
+    pub mode: GrantMode,
+    pub source_id: String,
+    pub path_key: String,
+    pub play_form: Option<PlayForm>,
+    pub window: Option<WindowConstraint>,
+    pub resource_cost_delta: i32,
+    pub additional_costs: Vec<AdditionalCost>,
+    pub skill_modifiers: Vec<SkillModifier>,
+}
+
+impl From<&AlternatePlayGrant> for PlayPathTransform {
+    fn from(g: &AlternatePlayGrant) -> Self {
+        Self {
+            mode: GrantMode::Branch,
+            source_id: g.source_id.clone(),
+            path_key: g.path_key.clone(),
+            play_form: Some(g.play_form),
+            window: Some(g.window.clone()),
+            resource_cost_delta: g.resource_cost_delta,
+            additional_costs: g.additional_costs.clone(),
+            skill_modifiers: g.skill_modifiers.clone(),
+        }
+    }
+}
+
+/// Immediate effect-initiated play path (e.g. 01686 Old Book of Lore Lv.3).
+pub fn immediate_play_path(
+    card_id: impl Into<String>,
+    cost_delta: i32,
+    opened_by: Option<String>,
+) -> InitiationPath {
+    let subject_id = card_id.into();
+    InitiationPath {
+        id: format!("path.play.immediate:{subject_id}"),
+        kind: InitiationKind::PlayCard,
+        subject_id,
+        play_form: PlayForm::Immediate,
+        additional_costs: Vec::new(),
+        window: WindowConstraint::None,
+        resource_cost_delta: cost_delta,
+        skill_modifiers: Vec::new(),
+        opened_by,
+    }
+}
+
+/// Compose base initiation path(s) with `Branch` (optional) and `Override` (mandatory) transforms.
+///
+/// 1. `Branch` transforms expand the path set alongside existing routes (skipping self-recombination
+///    of the same `source_id`, so Chuck's 3 mutually-exclusive exhaust branches don't cross-multiply,
+///    while distinct sources can compose).
+/// 2. `Override` transforms rewrite EVERY path in the set in-place, guaranteeing mandatory discounts
+///    (like 01132 Easttown) stack cleanly onto default, `Immediate` (01686), and `Branch` (Chuck) paths.
+pub fn compose_play_paths(
+    base_paths: Vec<InitiationPath>,
+    transforms: &[PlayPathTransform],
+) -> PathOffer {
+    let mut paths = base_paths;
+
+    // 1. Apply Branch transforms (optional alternate routes)
+    for tr in transforms.iter().filter(|t| t.mode == GrantMode::Branch) {
+        let existing_len = paths.len();
+        for i in 0..existing_len {
+            let base = &paths[i];
+            let same_source_used = base.opened_by.as_deref() == Some(tr.source_id.as_str())
+                || base.additional_costs.iter().any(|c| match c {
+                    AdditionalCost::Exhaust { card_id }
+                    | AdditionalCost::Uses { card_id, .. } => card_id == &tr.source_id,
+                });
+            if same_source_used {
+                continue;
+            }
+            let mut branched = base.clone();
+            let key = if tr.path_key.is_empty() {
+                "branch"
+            } else {
+                tr.path_key.as_str()
+            };
+            branched.id = if base.opened_by.is_none() {
+                format!("path.play.{key}:{}:{}", tr.source_id, base.subject_id)
+            } else {
+                format!("{}+{key}:{}", base.id, tr.source_id)
+            };
+            if let Some(pf) = tr.play_form {
+                branched.play_form = pf;
+            }
+            if let Some(w) = &tr.window {
+                branched.window = w.clone();
+            }
+            branched.resource_cost_delta = branched
+                .resource_cost_delta
+                .saturating_add(tr.resource_cost_delta);
+            branched
+                .additional_costs
+                .extend(tr.additional_costs.iter().cloned());
+            branched
+                .skill_modifiers
+                .extend(tr.skill_modifiers.iter().cloned());
+            if !tr.source_id.is_empty() {
+                branched.opened_by = Some(tr.source_id.clone());
+            }
+            paths.push(branched);
+        }
+    }
+
+    // 2. Apply Override transforms (mandatory in-place rewrites over every candidate path)
+    for tr in transforms.iter().filter(|t| t.mode == GrantMode::Override) {
+        for p in &mut paths {
+            if let Some(pf) = tr.play_form {
+                p.play_form = pf;
+            }
+            if let Some(w) = &tr.window {
+                p.window = w.clone();
+            }
+            p.resource_cost_delta = p
+                .resource_cost_delta
+                .saturating_add(tr.resource_cost_delta);
+            p.additional_costs
+                .extend(tr.additional_costs.iter().cloned());
+            p.skill_modifiers
+                .extend(tr.skill_modifiers.iter().cloned());
+        }
+    }
+
+    PathOffer { paths }
 }
 
 /// Default + each grant (generic — not Chuck-specific).

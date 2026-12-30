@@ -16,6 +16,7 @@ pub mod characteristic;
 pub mod chaos;
 pub mod cost;
 pub mod damage;
+pub mod deck;
 pub mod defeat;
 pub mod draw;
 pub mod eligibility;
@@ -30,6 +31,8 @@ pub mod framework;
 pub mod host;
 pub mod initiation;
 pub mod intent;
+pub mod interaction;
+pub mod ir;
 pub mod legal;
 pub mod choice;
 pub mod mount;
@@ -37,6 +40,7 @@ pub mod prey;
 pub mod priority;
 pub mod query;
 pub mod response;
+pub mod rng;
 pub mod initiation_pool;
 pub mod restriction;
 pub mod scenario;
@@ -92,8 +96,11 @@ pub use characteristic::{
     eval_pred as eval_char_pred, experience_level, filter_cards, has_effective,
     has_effective_keyword, has_effective_trait, has_gained, has_printed, is_weakness,
     printed_after_blank, routes_to_victory_display, vengeance_points, victory_points, BlankMask,
-    BlankTable, CharPred, CharacteristicKind, DefinitionTable, PrintedProfile, KIND_ABILITY,
-    KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+    BlankTable, CharPred, CharacteristicKind, DeckOptionRule, DefinitionTable, PrintedProfile,
+    KIND_ABILITY, KIND_ICON, KIND_KEYWORD, KIND_TRAIT,
+};
+pub use deck::{
+    validate_deck, validate_snapshot_decks, DeckValidationError, DeckValidationReport,
 };
 pub use eligibility::{
     attack_candidates, hand_discard_candidates, is_attack_candidate, is_hand_discard_candidate,
@@ -194,31 +201,53 @@ pub use eff::{
     Pred, StepResult,
 };
 pub use host::{
-    AskDto, CommitReportDto, HostError, IntentDto, RulesSession, StepOutcomeDto,
+    AskDto, CommitReportDto, HostError, IntentDto, InteractionStepDto, RulesSession,
+    StepOutcomeDto,
+};
+pub use ir::{
+    build_action_window, card_zone_of, chaos_token_kind_str, engage_enemy_world, eval_expr, ir_eq,
+    parse_chaos_token, resolve_location_of, shortest_location_distance, zone_class_of,
+    zone_matches, IrAbility, IrCorpus, IrEnv, IrExecState, IrHook, IrLimit, IrLoadError,
+    IrRunOutcome, IrStmt, IrVal, CANONICAL_IR_FILES,
+};
+pub use interaction::{
+    auto_answer, decode_amount_allocations, decode_asset_control_place_index,
+    decode_path_choice_index, decode_pay_contrib_allocations, decode_player_window_choice,
+    decode_response_window_choice, encode_answer_for_memory, from_amount_plan,
+    from_asset_control_place_request, from_entity_ids, from_initiation_candidates,
+    from_initiation_pool, from_path_choice_request, from_pay_contrib_request,
+    from_response_candidates, from_response_pool, from_slot_discard_request, preflight_request,
+    project_view_state, validate_answer, validate_slot_discard_answer, AssignTargetDto,
+    CardViewDto, ChaosBagViewDto, EngagementViewDto, EntityCandidateDto, InteractionAnswer,
+    InteractionAnswerPayload, InteractionAuditEntry, InteractionError, InteractionPayload,
+    InteractionRequest, InvestigatorViewDto, LocationViewDto, OptionChoiceDto, PreflightOutcome,
+    QuantitySpec, SkillTestViewDto, ViewStateDto, WindowEntryDto,
 };
 pub use initiation::{
     asset_slot_resolve_intents, asset_slot_resolve_intents_defaulting, assign_resource_contrib,
     build_control_place_rewrite, can_pay_among, candidates_at_actor_location,
     check_initiation_validity, chuck_boost_path, chuck_cheap_path, chuck_fast_path, chuck_grants,
-    confirm_path_choice, confirm_pay_contrib_choice, default_asset_control_place,
-    default_path_choice, default_play_path, default_resource_contrib, dual_draw_intents,
-    effective_resource_cost, evaluate_path, filter_valid_play_paths, fold_effective_resource_cost,
-    is_would_rewrite, offer_asset_control_place, offer_asset_slot_discard, offer_chuck_play_paths,
+    compose_play_paths, confirm_path_choice, confirm_pay_contrib_choice,
+    default_asset_control_place, default_path_choice, default_play_path, default_resource_contrib,
+    dual_draw_intents, effective_resource_cost, evaluate_path, filter_valid_play_paths,
+    fold_effective_resource_cost, immediate_play_path, is_would_rewrite,
+    offer_asset_control_place, offer_asset_slot_discard, offer_chuck_play_paths,
     offer_other_hand_pay_contrib, offer_path_choice, offer_pay_contrib_choice, offer_play_paths,
     other_hand_path_and_ctx, other_hand_place_rewrite, other_hand_resolve_spec,
     pack_enter_with_discards, path_from_grant, payer_roster, place_destination_region,
-    play_effect_intents, play_event_body_eff, play_framework_finalize_intents, play_resolve_intents,
-    preview_enter_board, query_resource_cost, query_skill_test_value, query_typed_skill,
-    resolve_asset_control_place, resolve_path_choice, resolve_pay_contrib_choice,
-    resource_pay_intents, restriction_allows_play, resolve_would_create, run_initiation,
-    run_other_hand_play, run_owe_me_inner_play, settle_resource_contrib, skill_mod_policies,
-    supports_control_place_rewrite, top_of_deck, AdditionalCost, AlternatePlayGrant,
-    AssetControlPlaceCandidate, AssetControlPlaceError, AssetControlPlaceRequest, AssetSlotResolve,
-    InitiationKind, InitiationPath, InitiationReport, OtherHandControl, OtherHandError,
-    OtherHandPlaySpec, PathChoiceError, PathChoiceRequest, PathError, PathEvalContext,
-    PathEvaluation, PathMenuItem, PathOffer, PayContribChoiceRequest, PayContribError, PlayForm,
-    PlayResolveSpec, SkillModKind, SkillModScope, SkillModifier, TypedSkill, ValidityError,
-    WindowConstraint, STAT_RESOURCE_COST, STAT_SKILL_VALUE,
+    play_effect_intents, play_event_body_eff, play_framework_finalize_intents,
+    play_resolve_intents, preview_enter_board, query_resource_cost, query_skill_test_value,
+    query_typed_skill, resolve_asset_control_place, resolve_path_choice,
+    resolve_pay_contrib_choice, resource_pay_intents, restriction_allows_play,
+    resolve_would_create, run_initiation, run_other_hand_play, run_owe_me_inner_play,
+    settle_resource_contrib, skill_mod_policies, supports_control_place_rewrite, top_of_deck,
+    AdditionalCost, AlternatePlayGrant, AssetControlPlaceCandidate, AssetControlPlaceError,
+    AssetControlPlaceRequest, AssetSlotResolve, GrantMode, InitiationKind, InitiationPath,
+    InitiationReport, OtherHandControl, OtherHandError, OtherHandPlaySpec, PathChoiceError,
+    PathChoiceRequest, PathError, PathEvalContext, PathEvaluation, PathMenuItem, PathOffer,
+    PayContribChoiceRequest, PayContribError, PlayForm, PlayPathTransform, PlayResolveSpec,
+    SkillModKind, SkillModScope, SkillModifier, TypedSkill, ValidityError, WindowConstraint,
+    STAT_RESOURCE_COST, STAT_SKILL_VALUE,
 };
 pub use black_market::{
     finalize_empty_cohort, may_play_via_black_market, open_black_market, play_source_grant,
@@ -269,12 +298,16 @@ pub use skill_test::{
     PW_SKILL_TEST_AFTER_REVEAL, SKILL_TEST_FLOW, SKILL_VALUE_STAT,
 };
 pub use slot::{
-    board_after_discard, build_pool, can_confirm, can_select_more, clears_overflow, exact_cover,
-    first_exact_cover, grants_revoked_by, is_assignable, is_overflow, offer_slot_discard_choice,
-    query_slot_need, resolve_slot_discard_choice, slot_need_stat, unrestricted_kind_pressure,
-    validate_discard_selection, with_entering, AssignCtx, SeatFilter, SlotBoard,
-    SlotDiscardChoiceRequest, SlotKind, SlotOccupier, SlotSeat, SlotSelectionError,
+    all_exact_covers, board_after_discard, build_board_from_snapshot,
+    build_board_from_snapshot_with_blanks, build_pool, can_confirm, can_select_more,
+    clears_overflow, exact_cover, first_exact_cover, grants_revoked_by, is_assignable,
+    is_kind_assignable, is_overflow, offer_slot_discard_choice, overflowing_kinds,
+    query_slot_need, relevant_kinds, resolve_slot_discard_choice, slot_need_stat,
+    unrestricted_kind_pressure, validate_discard_selection, with_entering, AssignCtx, SeatFilter,
+    SlotBoard, SlotDiscardChoiceRequest, SlotGrantSpec, SlotKind, SlotOccupier, SlotSeat,
+    SlotSelectionError,
 };
+pub use rng::{RngMode, RngState};
 pub use world::{
     AssignConstraintBody, Audience, Board, Card, CardType, Chronicle, Constraints, Data,
     DirectivePayload, Face, Facts, Feasibility, Focus, Framework, FrameworkCursor, GatePayload,

@@ -1,0 +1,2837 @@
+[
+  {
+    "campaign_id": "night_of_the_zealot",
+    "ability_id": "night_of_the_zealot:setup:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "campaign_setup",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "campaign_id"
+        },
+        {
+          "lit": "night_of_the_zealot"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "step": "difficulty"
+              },
+              {
+                "lit": "easy"
+              }
+            ]
+          },
+          "then": {
+            "register": {
+              "lifetime": "while_in_campaign",
+              "stat": "chaos_bag_tokens",
+              "op": "set",
+              "value": [
+                "+1",
+                "+1",
+                "0",
+                "0",
+                "0",
+                "-1",
+                "-1",
+                "-1",
+                "-2",
+                "-2",
+                "skull",
+                "skull",
+                "cultist",
+                "tablet",
+                "auto_fail",
+                "elder_sign"
+              ]
+            }
+          },
+          "else": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "step": "difficulty"
+                  },
+                  {
+                    "lit": "standard"
+                  }
+                ]
+              },
+              "then": {
+                "register": {
+                  "lifetime": "while_in_campaign",
+                  "stat": "chaos_bag_tokens",
+                  "op": "set",
+                  "value": [
+                    "+1",
+                    "0",
+                    "0",
+                    "-1",
+                    "-1",
+                    "-1",
+                    "-2",
+                    "-2",
+                    "-3",
+                    "-4",
+                    "skull",
+                    "skull",
+                    "cultist",
+                    "tablet",
+                    "auto_fail",
+                    "elder_sign"
+                  ]
+                }
+              },
+              "else": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "step": "difficulty"
+                      },
+                      {
+                        "lit": "hard"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "register": {
+                      "lifetime": "while_in_campaign",
+                      "stat": "chaos_bag_tokens",
+                      "op": "set",
+                      "value": [
+                        "0",
+                        "0",
+                        "0",
+                        "-1",
+                        "-1",
+                        "-2",
+                        "-2",
+                        "-3",
+                        "-3",
+                        "-4",
+                        "-5",
+                        "skull",
+                        "skull",
+                        "cultist",
+                        "tablet",
+                        "auto_fail",
+                        "elder_sign"
+                      ]
+                    }
+                  },
+                  "else": {
+                    "register": {
+                      "lifetime": "while_in_campaign",
+                      "stat": "chaos_bag_tokens",
+                      "op": "set",
+                      "value": [
+                        "0",
+                        "-1",
+                        "-1",
+                        "-2",
+                        "-2",
+                        "-3",
+                        "-3",
+                        "-4",
+                        "-4",
+                        "-5",
+                        "-6",
+                        "-8",
+                        "skull",
+                        "skull",
+                        "cultist",
+                        "tablet",
+                        "auto_fail",
+                        "elder_sign"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.campaign",
+          "env": {
+            "step": "scenario_transition",
+            "campaign_id": "night_of_the_zealot",
+            "scenario_id": "the_gathering"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "campaign_id": "night_of_the_zealot",
+    "ability_id": "night_of_the_zealot:interlude:after_gathering",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "interlude",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "interlude_id"
+        },
+        {
+          "lit": "notz:after_gathering"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "your house has burned to the ground"
+          },
+          "then": {
+            "chronicle_remember": {
+              "key": "notz_s2_start_location",
+              "value": "01125"
+            }
+          },
+          "else": {
+            "chronicle_remember": {
+              "key": "notz_s2_start_location",
+              "value": "01124"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "the Ghoul Priest is still alive"
+          },
+          "then": {
+            "chronicle_remember": {
+              "key": "notz_ghoul_priest_pending",
+              "value": true
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.campaign",
+              "env": {
+                "step": "purchase_window",
+                "campaign_id": "night_of_the_zealot"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.campaign",
+              "env": {
+                "step": "scenario_transition",
+                "campaign_id": "night_of_the_zealot",
+                "scenario_id": "the_midnight_masks"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "campaign_id": "night_of_the_zealot",
+    "ability_id": "night_of_the_zealot:interlude:after_midnight_masks",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "interlude",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "interlude_id"
+        },
+        {
+          "lit": "notz:after_midnight_masks"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "escaped_total",
+          "val": {
+            "chronicle_count": "Cultists Who Got Away"
+          }
+        }
+      },
+      {
+        "chronicle_remember": {
+          "key": "notz_s3_escaped_cultists",
+          "value": {
+            "memory": {
+              "key": "escaped_total"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "it is past midnight"
+          },
+          "then": {
+            "chronicle_remember": {
+              "key": "notz_s3_past_midnight",
+              "value": true
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "then": {
+          "before": {
+            "flow": {
+              "flow_id": "seq.campaign",
+              "env": {
+                "step": "purchase_window",
+                "campaign_id": "night_of_the_zealot"
+              }
+            }
+          },
+          "then": {
+            "flow": {
+              "flow_id": "seq.campaign",
+              "env": {
+                "step": "scenario_transition",
+                "campaign_id": "night_of_the_zealot",
+                "scenario_id": "the_devourer_below"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_gathering",
+    "ability_id": "the_gathering:setup:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.setup",
+      "step": "scenario_setup",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_gathering"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "move_card": {
+          "card": {
+            "each_in": {
+              "entity": "card",
+              "card_code": "01111",
+              "zones": [
+                "set_aside"
+              ]
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "move_kind": "move_to",
+            "subject_kind": "investigator",
+            "subject": {
+              "each_in": {
+                "entity": "investigator"
+              }
+            },
+            "destination": {
+              "each_in": {
+                "entity": "location",
+                "card_code": "01111"
+              }
+            }
+          }
+        }
+      },
+      {
+        "query": {
+          "bind_key": "gathering_aside",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01112",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01113",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01114",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01115",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01116",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01117",
+                  "in": "collection"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "gathering_aside"
+            }
+          },
+          "to": "set_aside"
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.shuffle",
+          "env": {
+            "region": "encounter_deck"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_gathering",
+    "ability_id": "the_gathering:resolution:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "resolve_outcome",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_gathering"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "base_xp",
+          "val": {
+            "sum": {
+              "over": {
+                "each_in": {
+                  "entity": "card",
+                  "zones": [
+                    "victory_display"
+                  ]
+                }
+              },
+              "bind": "it",
+              "of": {
+                "proj": {
+                  "of": {
+                    "var": "it"
+                  },
+                  "field": "victory"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "step": "resolution"
+              },
+              {
+                "lit": "R1"
+              }
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "chronicle_log": {
+                  "text": "your house has burned to the ground"
+                }
+              },
+              {
+                "move_card": {
+                  "card": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01117"
+                    }
+                  },
+                  "to": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "campaign_deck"
+                      ],
+                      "host": {
+                        "ref": "lead_investigator"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "register": {
+                  "lifetime": "while_in_campaign",
+                  "bearer": "lead_investigator",
+                  "stat": "mental_trauma",
+                  "op": "add",
+                  "value": 1
+                }
+              },
+              {
+                "repeat": {
+                  "over": {
+                    "filter_where": {
+                      "over": "campaign_investigator_cards",
+                      "bind": "it",
+                      "pred": {
+                        "all": [
+                          {
+                            "not": {
+                              "eq": [
+                                {
+                                  "proj": {
+                                    "of": {
+                                      "var": "it"
+                                    },
+                                    "field": "killed"
+                                  }
+                                },
+                                {
+                                  "lit": true
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "not": {
+                              "eq": [
+                                {
+                                  "proj": {
+                                    "of": {
+                                      "var": "it"
+                                    },
+                                    "field": "insane"
+                                  }
+                                },
+                                {
+                                  "lit": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "bind_key": "inv",
+                  "body": [
+                    {
+                      "register": {
+                        "lifetime": "while_in_campaign",
+                        "bearer": {
+                          "memory": {
+                            "key": "inv"
+                          }
+                        },
+                        "stat": "xp",
+                        "op": "add",
+                        "value": {
+                          "add": [
+                            {
+                              "memory": {
+                                "key": "base_xp"
+                              }
+                            },
+                            {
+                              "lit": 2
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "else": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "step": "resolution"
+                  },
+                  {
+                    "lit": "R2"
+                  }
+                ]
+              },
+              "then": {
+                "seq": [
+                  {
+                    "chronicle_log": {
+                      "text": "your house is still standing"
+                    }
+                  },
+                  {
+                    "register": {
+                      "lifetime": "while_in_campaign",
+                      "bearer": "lead_investigator",
+                      "stat": "xp",
+                      "op": "add",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "repeat": {
+                      "over": {
+                        "filter_where": {
+                          "over": "campaign_investigator_cards",
+                          "bind": "it",
+                          "pred": {
+                            "all": [
+                              {
+                                "not": {
+                                  "eq": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "killed"
+                                      }
+                                    },
+                                    {
+                                      "lit": true
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "not": {
+                                  "eq": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "insane"
+                                      }
+                                    },
+                                    {
+                                      "lit": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "bind_key": "inv",
+                      "body": [
+                        {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "memory": {
+                                "key": "inv"
+                              }
+                            },
+                            "stat": "xp",
+                            "op": "add",
+                            "value": {
+                              "add": [
+                                {
+                                  "memory": {
+                                    "key": "base_xp"
+                                  }
+                                },
+                                {
+                                  "lit": 2
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "step": "resolution"
+                      },
+                      {
+                        "lit": "R3"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "seq": [
+                      {
+                        "chronicle_log": {
+                          "text": "Lita was forced to find others to help her cause"
+                        }
+                      },
+                      {
+                        "chronicle_log": {
+                          "text": "your house is still standing"
+                        }
+                      },
+                      {
+                        "chronicle_log": {
+                          "text": "the Ghoul Priest is still alive"
+                        }
+                      },
+                      {
+                        "register": {
+                          "lifetime": "while_in_campaign",
+                          "bearer": "lead_investigator",
+                          "stat": "killed",
+                          "op": "set",
+                          "value": true
+                        }
+                      },
+                      {
+                        "repeat": {
+                          "over": {
+                            "filter_where": {
+                              "over": "campaign_investigator_cards",
+                              "bind": "it",
+                              "pred": {
+                                "all": [
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "killed"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "insane"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "bind_key": "inv",
+                          "body": [
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "xp",
+                                "op": "add",
+                                "value": {
+                                  "add": [
+                                    {
+                                      "memory": {
+                                        "key": "base_xp"
+                                      }
+                                    },
+                                    {
+                                      "lit": 2
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "seq": [
+                      {
+                        "chronicle_log": {
+                          "text": "your house is still standing"
+                        }
+                      },
+                      {
+                        "chronicle_log": {
+                          "text": "the Ghoul Priest is still alive"
+                        }
+                      },
+                      {
+                        "move_card": {
+                          "card": {
+                            "each_in": {
+                              "entity": "card",
+                              "card_code": "01117"
+                            }
+                          },
+                          "to": {
+                            "each_in": {
+                              "entity": "region",
+                              "zones": [
+                                "campaign_deck"
+                              ],
+                              "host": {
+                                "ref": "lead_investigator"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "repeat": {
+                          "over": {
+                            "filter_where": {
+                              "over": "campaign_investigator_cards",
+                              "bind": "it",
+                              "pred": {
+                                "all": [
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "killed"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "insane"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "bind_key": "inv",
+                          "body": [
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "xp",
+                                "op": "add",
+                                "value": {
+                                  "add": [
+                                    {
+                                      "memory": {
+                                        "key": "base_xp"
+                                      }
+                                    },
+                                    {
+                                      "lit": 2
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.campaign",
+          "env": {
+            "step": "interlude",
+            "campaign_id": "night_of_the_zealot",
+            "interlude_id": "notz:after_gathering"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_midnight_masks",
+    "ability_id": "the_midnight_masks:setup:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.setup",
+      "step": "scenario_setup",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_midnight_masks"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "fixed_arkham",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01125",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01128",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01129",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01132",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01133",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01134",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "fixed_arkham"
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "select": {
+          "bind_key": "chosen_southside",
+          "from": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01126",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01127",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "chosen_southside"
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "select": {
+          "bind_key": "chosen_downtown",
+          "from": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01130",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01131",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "chosen_downtown"
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "your house has burned to the ground"
+          },
+          "then": {
+            "seq": [
+              {
+                "move_card": {
+                  "card": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01124",
+                      "zones": [
+                        "set_aside"
+                      ]
+                    }
+                  },
+                  "to": "removed_from_game"
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.move",
+                  "env": {
+                    "move_kind": "move_to",
+                    "subject_kind": "investigator",
+                    "subject": {
+                      "each_in": {
+                        "entity": "investigator"
+                      }
+                    },
+                    "destination": {
+                      "each_in": {
+                        "entity": "location",
+                        "card_code": "01125"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "seq": [
+              {
+                "move_card": {
+                  "card": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01124",
+                      "zones": [
+                        "set_aside"
+                      ]
+                    }
+                  },
+                  "to": "play"
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.effect.move",
+                  "env": {
+                    "move_kind": "move_to",
+                    "subject_kind": "investigator",
+                    "subject": {
+                      "each_in": {
+                        "entity": "investigator"
+                      }
+                    },
+                    "destination": {
+                      "each_in": {
+                        "entity": "location",
+                        "card_code": "01124"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "query": {
+          "bind_key": "five_cultists",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01137",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01138",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01139",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01140",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01141",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "five_cultists"
+            }
+          },
+          "to": "cultist_deck"
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.shuffle",
+          "env": {
+            "region": "cultist_deck"
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "ge",
+              "right": {
+                "lit": 2
+              }
+            }
+          },
+          "then": {
+            "seq": [
+              {
+                "select": {
+                  "bind_key": "acolyte_s",
+                  "from": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01169",
+                      "zones": [
+                        "encounter_deck"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.encounter.spawn",
+                  "env": {
+                    "enemy": {
+                      "memory": {
+                        "key": "acolyte_s"
+                      }
+                    },
+                    "investigator": "lead_investigator",
+                    "spawn_at": {
+                      "memory": {
+                        "key": "chosen_southside"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "ge",
+              "right": {
+                "lit": 3
+              }
+            }
+          },
+          "then": {
+            "seq": [
+              {
+                "select": {
+                  "bind_key": "acolyte_d",
+                  "from": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01169",
+                      "zones": [
+                        "encounter_deck"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.encounter.spawn",
+                  "env": {
+                    "enemy": {
+                      "memory": {
+                        "key": "acolyte_d"
+                      }
+                    },
+                    "investigator": "lead_investigator",
+                    "spawn_at": {
+                      "memory": {
+                        "key": "chosen_downtown"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "count": {
+                  "set": "investigators_in_game"
+                }
+              },
+              "op": "ge",
+              "right": {
+                "lit": 4
+              }
+            }
+          },
+          "then": {
+            "seq": [
+              {
+                "select": {
+                  "bind_key": "acolyte_g",
+                  "from": {
+                    "each_in": {
+                      "entity": "card",
+                      "card_code": "01169",
+                      "zones": [
+                        "encounter_deck"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "flow": {
+                  "flow_id": "seq.encounter.spawn",
+                  "env": {
+                    "enemy": {
+                      "memory": {
+                        "key": "acolyte_g"
+                      }
+                    },
+                    "investigator": "lead_investigator",
+                    "spawn_at": "01133"
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "the Ghoul Priest is still alive"
+          },
+          "then": {
+            "move_card": {
+              "card": {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01116",
+                  "in": "collection"
+                }
+              },
+              "to": "encounter_deck"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.shuffle",
+          "env": {
+            "region": "encounter_deck"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_midnight_masks",
+    "ability_id": "the_midnight_masks:resolution:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "resolve_outcome",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_midnight_masks"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "repeat": {
+          "over": {
+            "each_in": {
+              "entity": "enemy",
+              "zones": [
+                "victory_display"
+              ],
+              "traits": [
+                "Cultist"
+              ]
+            }
+          },
+          "bind_key": "interrogated",
+          "body": [
+            {
+              "chronicle_log": {
+                "section": "Cultists We Interrogated",
+                "action": "record",
+                "text": {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "interrogated"
+                      }
+                    },
+                    "field": "card_code"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "query": {
+          "bind_key": "remaining_cultists",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "enemy",
+                  "zones": [
+                    "play"
+                  ],
+                  "traits": [
+                    "Cultist"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "enemy",
+                  "in": {
+                    "each_in": {
+                      "traits": [
+                        "Cultist"
+                      ],
+                      "in": {
+                        "set": "cultist_deck"
+                      },
+                      "entity": "card"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "repeat": {
+          "over": {
+            "memory": {
+              "key": "remaining_cultists"
+            }
+          },
+          "bind_key": "escaped",
+          "body": [
+            {
+              "chronicle_log": {
+                "section": "Cultists Who Got Away",
+                "action": "record",
+                "text": {
+                  "proj": {
+                    "of": {
+                      "memory": {
+                        "key": "escaped"
+                      }
+                    },
+                    "field": "card_code"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "all": [
+              {
+                "eq": [
+                  {
+                    "count": {
+                      "set": {
+                        "each_in": {
+                          "entity": "card",
+                          "card_code": "01121b",
+                          "zones": [
+                            "victory_display"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "lit": 0
+                  }
+                ]
+              },
+              {
+                "eq": [
+                  {
+                    "count": {
+                      "set": {
+                        "each_in": {
+                          "entity": "card",
+                          "card_code": "01121b",
+                          "zones": [
+                            "play"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "lit": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "chronicle_log": {
+              "section": "Cultists Who Got Away",
+              "action": "record",
+              "text": "01121b"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "all": [
+              {
+                "chronicle_has": "the Ghoul Priest is still alive"
+              },
+              {
+                "cmp": {
+                  "left": {
+                    "count": {
+                      "set": {
+                        "each_in": {
+                          "entity": "card",
+                          "card_code": "01116",
+                          "zones": [
+                            "victory_display"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 1
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "chronicle_log": {
+              "action": "cross_out",
+              "text": "the Ghoul Priest is still alive"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "step": "resolution"
+              },
+              {
+                "lit": "R2"
+              }
+            ]
+          },
+          "then": {
+            "chronicle_log": {
+              "text": "it is past midnight"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "query": {
+          "bind_key": "base_xp",
+          "val": {
+            "sum": {
+              "over": {
+                "each_in": {
+                  "entity": "card",
+                  "zones": [
+                    "victory_display"
+                  ]
+                }
+              },
+              "bind": "it",
+              "of": {
+                "proj": {
+                  "of": {
+                    "var": "it"
+                  },
+                  "field": "victory"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "repeat": {
+          "over": {
+            "filter_where": {
+              "over": "campaign_investigator_cards",
+              "bind": "it",
+              "pred": {
+                "all": [
+                  {
+                    "not": {
+                      "eq": [
+                        {
+                          "proj": {
+                            "of": {
+                              "var": "it"
+                            },
+                            "field": "killed"
+                          }
+                        },
+                        {
+                          "lit": true
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "not": {
+                      "eq": [
+                        {
+                          "proj": {
+                            "of": {
+                              "var": "it"
+                            },
+                            "field": "insane"
+                          }
+                        },
+                        {
+                          "lit": true
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "bind_key": "inv",
+          "body": [
+            {
+              "register": {
+                "lifetime": "while_in_campaign",
+                "bearer": {
+                  "memory": {
+                    "key": "inv"
+                  }
+                },
+                "stat": "xp",
+                "op": "add",
+                "value": {
+                  "memory": {
+                    "key": "base_xp"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.campaign",
+          "env": {
+            "step": "interlude",
+            "campaign_id": "night_of_the_zealot",
+            "interlude_id": "notz:after_midnight_masks"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_devourer_below",
+    "ability_id": "the_devourer_below:setup:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.setup",
+      "step": "scenario_setup",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_devourer_below"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "transfer_marker": {
+          "kind": "elder_thing",
+          "amount": 1,
+          "from": "$supply",
+          "to": "chaos_bag"
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "each_in": {
+              "entity": "card",
+              "card_code": "01149",
+              "zones": [
+                "set_aside"
+              ]
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.move",
+          "env": {
+            "move_kind": "move_to",
+            "subject_kind": "investigator",
+            "subject": {
+              "each_in": {
+                "entity": "investigator"
+              }
+            },
+            "destination": {
+              "each_in": {
+                "entity": "location",
+                "card_code": "01149"
+              }
+            }
+          }
+        }
+      },
+      {
+        "query": {
+          "bind_key": "all_woods",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01150",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01151",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01152",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01153",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01154",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01155",
+                  "zones": [
+                    "set_aside"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "select": {
+          "bind_key": "chosen_woods",
+          "quantity": {
+            "exact": {
+              "lit": 4
+            }
+          },
+          "from": {
+            "memory": {
+              "key": "all_woods"
+            }
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "chosen_woods"
+            }
+          },
+          "to": "play"
+        }
+      },
+      {
+        "query": {
+          "bind_key": "unused_woods",
+          "val": {
+            "set_diff": {
+              "from": {
+                "memory": {
+                  "key": "all_woods"
+                }
+              },
+              "exclude": {
+                "memory": {
+                  "key": "chosen_woods"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "unused_woods"
+            }
+          },
+          "to": "removed_from_game"
+        }
+      },
+      {
+        "query": {
+          "bind_key": "devourer_aside",
+          "val": {
+            "set_union": [
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01156",
+                  "in": "collection"
+                }
+              },
+              {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01157",
+                  "in": "collection"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "move_card": {
+          "card": {
+            "memory": {
+              "key": "devourer_aside"
+            }
+          },
+          "to": "set_aside"
+        }
+      },
+      {
+        "select": {
+          "bind_key": "ancient_one_set",
+          "options": [
+            "agents_of_yog",
+            "agents_of_shub",
+            "agents_of_cthulhu",
+            "agents_of_hastur"
+          ]
+        }
+      },
+      {
+        "chronicle_remember": {
+          "key": "devourer_ancient_one_set",
+          "value": {
+            "memory": {
+              "key": "ancient_one_set"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "chronicle_has": "the Ghoul Priest is still alive"
+          },
+          "then": {
+            "move_card": {
+              "card": {
+                "each_in": {
+                  "entity": "card",
+                  "card_code": "01116",
+                  "in": "collection"
+                }
+              },
+              "to": "encounter_deck"
+            }
+          },
+          "else": {
+            "pass": null
+          }
+        }
+      },
+      {
+        "flow": {
+          "flow_id": "seq.effect.shuffle",
+          "env": {
+            "region": "encounter_deck"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_devourer_below",
+    "ability_id": "the_devourer_below:setup:agenda_doom",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.setup",
+      "step": "set_agenda_deck",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_devourer_below"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "escaped_count",
+          "val": {
+            "chronicle_count": "Cultists Who Got Away"
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "cmp": {
+              "left": {
+                "memory": {
+                  "key": "escaped_count"
+                }
+              },
+              "op": "ge",
+              "right": {
+                "lit": 5
+              }
+            }
+          },
+          "then": {
+            "transfer_marker": {
+              "kind": "doom",
+              "amount": 3,
+              "from": "$supply",
+              "to": "current_agenda"
+            }
+          },
+          "else": {
+            "if": {
+              "pred": {
+                "cmp": {
+                  "left": {
+                    "memory": {
+                      "key": "escaped_count"
+                    }
+                  },
+                  "op": "ge",
+                  "right": {
+                    "lit": 3
+                  }
+                }
+              },
+              "then": {
+                "transfer_marker": {
+                  "kind": "doom",
+                  "amount": 2,
+                  "from": "$supply",
+                  "to": "current_agenda"
+                }
+              },
+              "else": {
+                "if": {
+                  "pred": {
+                    "cmp": {
+                      "left": {
+                        "memory": {
+                          "key": "escaped_count"
+                        }
+                      },
+                      "op": "ge",
+                      "right": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "then": {
+                    "transfer_marker": {
+                      "kind": "doom",
+                      "amount": 1,
+                      "from": "$supply",
+                      "to": "current_agenda"
+                    }
+                  },
+                  "else": {
+                    "pass": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_devourer_below",
+    "ability_id": "the_devourer_below:setup:past_midnight",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.setup",
+      "step": "game_begins",
+      "slot": "simultaneous",
+      "timing_word": "when"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "step": "scenario_id"
+            },
+            {
+              "lit": "the_devourer_below"
+            }
+          ]
+        },
+        {
+          "chronicle_has": "it is past midnight"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "repeat": {
+          "over": {
+            "each_in": {
+              "entity": "investigator"
+            }
+          },
+          "bind_key": "inv",
+          "body": [
+            {
+              "flow": {
+                "flow_id": "seq.effect.discard_card",
+                "env": {
+                  "from": "hand",
+                  "investigator": {
+                    "memory": {
+                      "key": "inv"
+                    }
+                  },
+                  "amount": 2,
+                  "random": true,
+                  "destination": {
+                    "each_in": {
+                      "entity": "region",
+                      "zones": [
+                        "investigator_discard"
+                      ],
+                      "host": {
+                        "memory": {
+                          "key": "inv"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "scenario_id": "the_devourer_below",
+    "ability_id": "the_devourer_below:resolution:0",
+    "ability_kind": "forced",
+    "hook": {
+      "flow_id": "seq.campaign",
+      "step": "resolve_outcome",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "eq": [
+        {
+          "step": "scenario_id"
+        },
+        {
+          "lit": "the_devourer_below"
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "query": {
+          "bind_key": "base_xp",
+          "val": {
+            "sum": {
+              "over": {
+                "each_in": {
+                  "entity": "card",
+                  "zones": [
+                    "victory_display"
+                  ]
+                }
+              },
+              "bind": "it",
+              "of": {
+                "proj": {
+                  "of": {
+                    "var": "it"
+                  },
+                  "field": "victory"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "pred": {
+            "eq": [
+              {
+                "step": "resolution"
+              },
+              {
+                "lit": "R1"
+              }
+            ]
+          },
+          "then": {
+            "seq": [
+              {
+                "chronicle_log": {
+                  "text": "the ritual to summon Umordhoth was broken"
+                }
+              },
+              {
+                "repeat": {
+                  "over": {
+                    "filter_where": {
+                      "over": "campaign_investigator_cards",
+                      "bind": "it",
+                      "pred": {
+                        "all": [
+                          {
+                            "not": {
+                              "eq": [
+                                {
+                                  "proj": {
+                                    "of": {
+                                      "var": "it"
+                                    },
+                                    "field": "killed"
+                                  }
+                                },
+                                {
+                                  "lit": true
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "not": {
+                              "eq": [
+                                {
+                                  "proj": {
+                                    "of": {
+                                      "var": "it"
+                                    },
+                                    "field": "insane"
+                                  }
+                                },
+                                {
+                                  "lit": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "bind_key": "inv",
+                  "body": [
+                    {
+                      "register": {
+                        "lifetime": "while_in_campaign",
+                        "bearer": {
+                          "memory": {
+                            "key": "inv"
+                          }
+                        },
+                        "stat": "mental_trauma",
+                        "op": "add",
+                        "value": 2
+                      }
+                    },
+                    {
+                      "register": {
+                        "lifetime": "while_in_campaign",
+                        "bearer": {
+                          "memory": {
+                            "key": "inv"
+                          }
+                        },
+                        "stat": "xp",
+                        "op": "add",
+                        "value": {
+                          "add": [
+                            {
+                              "memory": {
+                                "key": "base_xp"
+                              }
+                            },
+                            {
+                              "lit": 5
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "register": {
+                  "lifetime": "while_in_campaign",
+                  "stat": "campaign_outcome",
+                  "op": "set",
+                  "value": "win"
+                }
+              }
+            ]
+          },
+          "else": {
+            "if": {
+              "pred": {
+                "eq": [
+                  {
+                    "step": "resolution"
+                  },
+                  {
+                    "lit": "R2"
+                  }
+                ]
+              },
+              "then": {
+                "seq": [
+                  {
+                    "chronicle_log": {
+                      "text": "the investigators repelled Umordhoth"
+                    }
+                  },
+                  {
+                    "repeat": {
+                      "over": {
+                        "filter_where": {
+                          "over": "campaign_investigator_cards",
+                          "bind": "it",
+                          "pred": {
+                            "all": [
+                              {
+                                "not": {
+                                  "eq": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "killed"
+                                      }
+                                    },
+                                    {
+                                      "lit": true
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "not": {
+                                  "eq": [
+                                    {
+                                      "proj": {
+                                        "of": {
+                                          "var": "it"
+                                        },
+                                        "field": "insane"
+                                      }
+                                    },
+                                    {
+                                      "lit": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "bind_key": "inv",
+                      "body": [
+                        {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "memory": {
+                                "key": "inv"
+                              }
+                            },
+                            "stat": "physical_trauma",
+                            "op": "add",
+                            "value": 2
+                          }
+                        },
+                        {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "memory": {
+                                "key": "inv"
+                              }
+                            },
+                            "stat": "mental_trauma",
+                            "op": "add",
+                            "value": 2
+                          }
+                        },
+                        {
+                          "register": {
+                            "lifetime": "while_in_campaign",
+                            "bearer": {
+                              "memory": {
+                                "key": "inv"
+                              }
+                            },
+                            "stat": "xp",
+                            "op": "add",
+                            "value": {
+                              "add": [
+                                {
+                                  "memory": {
+                                    "key": "base_xp"
+                                  }
+                                },
+                                {
+                                  "lit": 10
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "register": {
+                      "lifetime": "while_in_campaign",
+                      "stat": "campaign_outcome",
+                      "op": "set",
+                      "value": "win"
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "if": {
+                  "pred": {
+                    "eq": [
+                      {
+                        "step": "resolution"
+                      },
+                      {
+                        "lit": "R3"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "seq": [
+                      {
+                        "chronicle_log": {
+                          "text": "the investigators sacrificed Lita Chantler to Umordhoth"
+                        }
+                      },
+                      {
+                        "move_card": {
+                          "card": {
+                            "each_in": {
+                              "entity": "card",
+                              "card_code": "01117"
+                            }
+                          },
+                          "to": "removed_from_game"
+                        }
+                      },
+                      {
+                        "repeat": {
+                          "over": {
+                            "filter_where": {
+                              "over": "campaign_investigator_cards",
+                              "bind": "it",
+                              "pred": {
+                                "all": [
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "killed"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "insane"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "bind_key": "inv",
+                          "body": [
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "physical_trauma",
+                                "op": "add",
+                                "value": 2
+                              }
+                            },
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "mental_trauma",
+                                "op": "add",
+                                "value": 2
+                              }
+                            },
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "xp",
+                                "op": "add",
+                                "value": {
+                                  "memory": {
+                                    "key": "base_xp"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "register": {
+                          "lifetime": "while_in_campaign",
+                          "stat": "campaign_outcome",
+                          "op": "set",
+                          "value": "win"
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "seq": [
+                      {
+                        "chronicle_log": {
+                          "text": "Arkham succumbed to Umordhoth's vengeance"
+                        }
+                      },
+                      {
+                        "repeat": {
+                          "over": {
+                            "filter_where": {
+                              "over": "campaign_investigator_cards",
+                              "bind": "it",
+                              "pred": {
+                                "all": [
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "killed"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "eq": [
+                                        {
+                                          "proj": {
+                                            "of": {
+                                              "var": "it"
+                                            },
+                                            "field": "insane"
+                                          }
+                                        },
+                                        {
+                                          "lit": true
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "bind_key": "inv",
+                          "body": [
+                            {
+                              "register": {
+                                "lifetime": "while_in_campaign",
+                                "bearer": {
+                                  "memory": {
+                                    "key": "inv"
+                                  }
+                                },
+                                "stat": "killed",
+                                "op": "set",
+                                "value": true
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "register": {
+                          "lifetime": "while_in_campaign",
+                          "stat": "campaign_outcome",
+                          "op": "set",
+                          "value": "lose"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]

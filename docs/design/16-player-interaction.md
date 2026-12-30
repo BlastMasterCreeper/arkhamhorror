@@ -4,7 +4,8 @@
 > **规则来源**：Grimoire Initiation、Effects · Target、Simultaneously；ArkhamDB RR · Lead Investigator / Choices  
 > **状态**：v0.5.3 · 2026-10-22 — §7.1 响应池 / §7.3 发起池；§7.3.4 窗温度（交互层，实现后补）；目标选择 V 层 dry-run（[21 §3.1.4](21-selection-spec.md)）  
 > **选择规格**：[21-selection-spec.md](21-selection-spec.md)  
-> **竖切索引（按选择对象）**：[pi-catalog.md](pi-catalog.md)（FP 工作表；不另造 Kind；功能锚仅备注）
+> **竖切索引（按选择对象）**：[pi-catalog.md](pi-catalog.md)（FP 工作表；不另造 Kind；功能锚仅备注）  
+> **Rust / GDExtension 线上交互协议（封闭 5 类 + 只读投影）**：[45-player-interaction-contract.md](45-player-interaction-contract.md)
 
 ---
 

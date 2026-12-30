@@ -32,3 +32,14 @@ arkham_rules/target/
 
 # Built GDExtension binaries (run scripts/install-gdext.sh)
 addons/arkham_rules/bin/
+
+# Downloaded ArkhamDB card images (run tools/fetch_arkhamdb_images.ps1 or auto-cached in-game)
+assets/cards/
+
+# Local third-party CJK template fonts (copied from user card template / Windows Fonts)
+assets/fonts/hy_xiaolishu.ttf
+assets/fonts/simfang_lcg.ttf
+assets/fonts/simfang_lcg_italic.ttf
+assets/fonts/fz_shuti.ttf
+assets/fonts/source_han_sans_sc_regular.otf
+assets/fonts/source_han_sans_sc_bold.otf

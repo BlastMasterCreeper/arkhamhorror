@@ -28,6 +28,38 @@ pub fn query_stat_for_subject(
     )
 }
 
+/// Fold all matching `FoldStat` policies for `stat_key` (optionally restricted to
+/// `subject_card_id`), returning `(final_value, Vec<(source_card_id, delta)>)` in
+/// deterministic `BTreeMap` policy order.
+pub fn query_stat_breakdown(
+    data: &Data,
+    mut value: i32,
+    stat_key: &str,
+    subject_card_id: Option<&str>,
+) -> (i32, Vec<(String, i32)>) {
+    let mut entries = Vec::new();
+    for policy in data.constraints.policies.values() {
+        if let Some(subj_id) = subject_card_id {
+            if !subject_is_bound_card(policy, subj_id) {
+                continue;
+            }
+        }
+        let PolicyBody::FoldStat { fold } = &policy.body else {
+            continue;
+        };
+        if !fold_matches(fold, stat_key) {
+            continue;
+        }
+        let next = apply_op(value, fold);
+        let delta = next.saturating_sub(value);
+        if delta != 0 {
+            entries.push((policy.shell.source_card_id.clone(), delta));
+        }
+        value = next;
+    }
+    (value, entries)
+}
+
 pub fn fold_stats<'a, I>(policies: I, mut value: i32, stat_key: &str) -> i32
 where
     I: IntoIterator<Item = &'a Policy>,
@@ -86,7 +118,9 @@ fn fold_matches(fold: &ModifierPayload, stat_key: &str) -> bool {
 fn apply_op(current: i32, fold: &ModifierPayload) -> i32 {
     match fold.op.as_str() {
         "add" => current.saturating_add(fold.value),
+        "sub" => current.saturating_sub(fold.value),
         "set" => fold.value,
+        "negate" => current.saturating_neg(),
         _ => current,
     }
 }

@@ -1,0 +1,191 @@
+[
+  {
+    "ability_id": "prey:mount",
+    "ability_kind": "instruction",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "has_prey_instruction"
+              }
+            },
+            {
+              "lit": true
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "prey_designated_only"
+              }
+            },
+            {
+              "lit": false
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "gate": "prey_tie_narrow",
+          "criterion": {
+            "printed_prey": {
+              "of": {
+                "step": "subject"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "ability_id": "prey_only:mount",
+    "ability_kind": "instruction",
+    "hook": {
+      "primitive": "move_card",
+      "slot": "after",
+      "timing_word": "after"
+    },
+    "condition": {
+      "all": [
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "card_type"
+              }
+            },
+            {
+              "lit": "enemy"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "origin"
+              }
+            },
+            {
+              "lit": "out_of_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "zone_class": {
+                "step": "destination"
+              }
+            },
+            {
+              "lit": "in_play"
+            }
+          ]
+        },
+        {
+          "eq": [
+            {
+              "proj": {
+                "of": {
+                  "step": "subject"
+                },
+                "field": "prey_designated_only"
+              }
+            },
+            {
+              "lit": true
+            }
+          ]
+        }
+      ]
+    },
+    "limit": "unlimited",
+    "costs": [],
+    "effects": [
+      {
+        "register": {
+          "lifetime": "while_in_play",
+          "bearer": {
+            "step": "subject"
+          },
+          "proposition": "prey_only_target",
+          "designated": {
+            "prey_designated_target": {
+              "of": {
+                "step": "subject"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]

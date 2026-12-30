@@ -10,6 +10,8 @@
 use crate::world::{CardType, Data, GainedCharacteristic};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod loader;
+
 /// Gain / printed kind keys (stable strings in [`GainedCharacteristic::kind`]).
 pub const KIND_TRAIT: &str = "trait";
 pub const KIND_KEYWORD: &str = "keyword";
@@ -45,6 +47,17 @@ impl CharacteristicKind {
     }
 }
 
+/// One `deck_options` rule parsed from ArkhamDB investigator JSON (e.g. Guardian/Neutral 0–5, Seeker 0–2).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeckOptionRule {
+    pub factions: Vec<String>,
+    pub traits: Vec<String>,
+    pub min_level: i32,
+    pub max_level: i32,
+    pub limit: Option<usize>,
+    pub not_rule: bool,
+}
+
 /// Printed profile keyed by `definition_id` (Catalog / CardRegistry analogue).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PrintedProfile {
@@ -52,9 +65,55 @@ pub struct PrintedProfile {
     pub keywords: BTreeSet<String>,
     /// Skill / wild icons etc. as stable ids (`"wild"`, `"combat"`, …).
     pub icons: BTreeSet<String>,
+    /// Multiplicity-preserving skill icon counts (`"willpower"`, `"intellect"`, `"combat"`, `"agility"`, `"wild"`).
+    pub icon_counts: BTreeMap<String, i32>,
     /// Printed ability unit ids (thin: opaque strings).
     pub ability_ids: BTreeSet<String>,
     pub card_type: Option<CardType>,
+    /// True for Scenario Reference cards (`type_code == "scenario"`, e.g. `01104`, `01120`, `01142`).
+    pub is_scenario_ref: bool,
+    /// Printed resource cost (`None` for Skills, Locations, Enemies, Acts, Agendas).
+    pub cost: Option<i32>,
+    /// Initial uses `(token_kind, amount)` parsed from `Uses (N <kind>).` (e.g. `("ammo", 4)`).
+    pub uses: Option<(String, i32)>,
+    /// Printed asset slot icons (e.g. `[Hand]`, `[Hand, Hand]`, `[Ally]`).
+    pub slots: Vec<crate::slot::SlotKind>,
+    /// Printed static extra-seat grants (e.g. Daisy's Tote Bag `+2 Tome Hand`,
+    /// Book of Shadows `+1 Arcane`, Charisma `+1 Ally`, Relic Hunter `+1 Accessory`).
+    pub slot_grants: Vec<crate::slot::SlotGrantSpec>,
+    /// Printed faction code (`guardian`, `seeker`, `rogue`, `mystic`, `survivor`, `neutral`, `mythos`).
+    pub faction_code: String,
+    /// Optional secondary faction for multi-class cards.
+    pub faction2_code: Option<String>,
+    /// Optional subtype (`weakness`, `basicweakness`).
+    pub subtype_code: Option<String>,
+    /// Max copies allowed in a deck (default 2 for normal player cards, 1 for signatures/exceptional).
+    pub deck_limit: i32,
+    /// Original core/pack card code if this is a reprint (e.g. `01501` -> `01001`, `01506` -> `01006`).
+    pub duplicate_of_code: Option<String>,
+    /// Investigator codes allowed to include this signature card (empty = unrestricted).
+    pub restricted_investigators: BTreeSet<String>,
+    /// Investigator deckbuilding requirements: base deck size (typically 30).
+    pub deck_size: usize,
+    /// Investigator `deck_options` inclusion/exclusion rules.
+    pub deck_options: Vec<DeckOptionRule>,
+    /// Investigator required signature card groups (each inner `Vec<String>` is a set of equivalent codes).
+    pub deck_required_cards: Vec<Vec<String>>,
+    /// Investigator required random card subtypes (e.g. `["basicweakness"]`).
+    pub deck_random_subtypes: Vec<String>,
+    /// Location printed shroud value.
+    pub shroud: i32,
+    /// Location printed clues (per investigator).
+    pub printed_clues: i32,
+    /// Agenda printed doom threshold.
+    pub doom_threshold: i32,
+    /// Act printed clue threshold (`None` for objective-only acts).
+    pub clue_threshold: Option<i32>,
+    /// Enemy printed combat stats.
+    pub enemy_fight: i32,
+    pub enemy_evade: i32,
+    pub enemy_damage: i32,
+    pub enemy_horror: i32,
     /// Enemy Prey – instruction (① parameter; not a keyword).
     pub prey: Option<crate::prey::PreyInstruction>,
     /// Investigator printed skill values (`agility`, `combat`, …).
@@ -73,6 +132,36 @@ pub struct PrintedProfile {
     pub sanity: i32,
     /// Weakness card (subtype / ArkhamDB `is_weakness`) — not a keyword mount.
     pub is_weakness: bool,
+}
+
+impl PrintedProfile {
+    /// Returns `(matching_icons, wild_icons)` for committing this card to a test of `skill`.
+    pub fn skill_icon_breakdown(&self, skill: &str) -> (i32, i32) {
+        if !self.icon_counts.is_empty() {
+            let matching = self.icon_counts.get(skill).copied().unwrap_or(0);
+            let wild = self.icon_counts.get("wild").copied().unwrap_or(0);
+            (matching, wild)
+        } else if !self.icons.is_empty() {
+            let matching = i32::from(self.icons.contains(skill));
+            let wild = i32::from(self.icons.contains("wild"));
+            (matching, wild)
+        } else {
+            (0, 0)
+        }
+    }
+
+    /// Total matching + wild skill icons for committing this card to a test of `skill`.
+    pub fn skill_icon_bonus(&self, skill: &str) -> i32 {
+        let (matching, wild) = self.skill_icon_breakdown(skill);
+        matching + wild
+    }
+
+    /// True if the card carries the printed `hunter` keyword.
+    pub fn is_hunter(&self) -> bool {
+        self.keywords
+            .iter()
+            .any(|k| k.eq_ignore_ascii_case("hunter"))
+    }
 }
 
 /// Printed experience level / pips (0 if missing).
