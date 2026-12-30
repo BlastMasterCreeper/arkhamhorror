@@ -13,6 +13,7 @@ static var _re_card_ref: RegEx = null
 static var _re_name_sep: RegEx = null
 static var _re_fangsong_dot: RegEx = null
 static var _re_fangsong_dot_pair: RegEx = null
+static var _re_action_desig_period: RegEx = null
 static var _re_trait_dot: RegEx = null
 static var _re_has_cjk: RegEx = null
 
@@ -291,6 +292,12 @@ static func to_bbcode(
 	s = s.replace("<cite>", "[i][color=#a8a296]—— ").replace("</cite>", "[/color][/i]")
 	s = s.replace("<hr>", "\n──────────\n").replace("<hr/>", "\n──────────\n")
 	s = s.replace("<br>", "\n").replace("<br/>", "\n")
+	# 5. 行动标示词后面的句号归入黑体：[b]攻击[/b]。 -> [b]攻击。[/b]（保留句末普通粗体词如“不能与…[b]谈判[/b]。”）
+	if s.contains("[/b]"):
+		if _re_action_desig_period == null:
+			_re_action_desig_period = RegEx.new()
+			_re_action_desig_period.compile("(^|\\[b\\]：\\[/b\\]|[：: \\n\\r\\t\\x{201c}\"\\]])\\[b\\]((?:攻击|调查|躲避|谈判|撤退|移动|交战|探索|阵法|抽取)(?:/(?:攻击|调查|躲避|谈判|撤退|移动|交战|探索|阵法|抽取))*)\\[/b\\]\\s*。")
+		s = _re_action_desig_period.sub(s, "$1[b]$2。[/b]", true)
 	if fangsong_dots:
 		s = _apply_fangsong_name_dots(s, fangsong_font_path, fangsong_italic_font_path, base_italic)
 	return s
