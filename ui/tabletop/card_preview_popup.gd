@@ -49,10 +49,14 @@ func show_preview(
 	_current_back = back_face
 
 	var is_land: bool = TabletopCatalog.is_landscape(definition_id)
-	var art_size: Vector2 = Vector2(356, 250) if is_land else Vector2(252, 354)
+	var art_size: Vector2 = Vector2(396, 278) if is_land else Vector2(296, 414)
+	var info_w: float = 456.0 if is_land else 442.0
 	_art_frame.custom_minimum_size = art_size
-	_info_panel.custom_minimum_size = Vector2(292, art_size.y)
-	_root_panel.custom_minimum_size = Vector2(art_size.x + 322.0, art_size.y + 20.0)
+	_info_panel.custom_minimum_size = Vector2(info_w, art_size.y)
+	_en_lbl.custom_minimum_size = Vector2(info_w - 28.0, 0)
+	_meta_lbl.custom_minimum_size = Vector2(info_w - 28.0, 0)
+	_body_lbl.custom_minimum_size = Vector2(info_w - 28.0, 0)
+	_root_panel.custom_minimum_size = Vector2(art_size.x + info_w + 36.0, art_size.y + 22.0)
 
 	var tex: ImageTexture = null
 	if _art_cache != null:
@@ -98,7 +102,7 @@ func show_preview(
 	_meta_lbl.text = " · ".join(meta_parts)
 
 	var body_lines: PackedStringArray = PackedStringArray()
-	var txt: String = TabletopCatalog.card_text(definition_id, back_face)
+	var txt: String = TabletopCatalog.card_text(definition_id, back_face, 20)
 	if txt != "":
 		body_lines.append(txt)
 
@@ -111,14 +115,16 @@ func show_preview(
 				var ks: String = str(k)
 				var icon_prefix: String = ""
 				if ks == "damage":
-					icon_prefix = ArkhamIcons.bb("damage", 13) + " "
+					icon_prefix = ArkhamIcons.bb("damage", 17) + " "
 				elif ks == "horror":
-					icon_prefix = ArkhamIcons.bb("horror", 13) + " "
+					icon_prefix = ArkhamIcons.bb("horror", 17) + " "
 				elif ks == "doom":
-					icon_prefix = ArkhamIcons.bb("mythos", 13) + " "
+					icon_prefix = ArkhamIcons.bb("mythos", 17) + " "
+				elif ks == "clue":
+					icon_prefix = ArkhamIcons.bb("compass", 17) + " "
 				tok_parts.append("%s%s ×%d" % [icon_prefix, TabletopCatalog.resource_label(ks), amt])
 		if not tok_parts.is_empty():
-			body_lines.append("\n[color=#f0cf72][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
+			body_lines.append("\n[color=#f2d16b][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
 	_body_lbl.text = "\n".join(body_lines)
 	_hint_lbl.text = "提示：右键卡牌可打开操作菜单、放大检视或翻面" if can_flip else "提示：右键卡牌可打开操作菜单与放大检视"
@@ -126,11 +132,13 @@ func show_preview(
 
 	visible = true
 	_root_panel.reset_size()
-	var total_w: float = maxf(_root_panel.size.x, art_size.x + 322.0)
-	var total_h: float = maxf(_root_panel.size.y, art_size.y + 20.0)
+	var min_sz: Vector2 = _root_panel.get_combined_minimum_size()
+	var total_w: float = maxf(min_sz.x, art_size.x + info_w + 36.0)
+	var total_h: float = maxf(min_sz.y, art_size.y + 22.0)
+	_root_panel.size = Vector2(total_w, total_h)
 	var vp: Vector2 = get_viewport_rect().size
 
-	# Smart placement: try right of anchor, else left of anchor, strictly clamped inside viewport
+	# Smart placement: try right of anchor, else left of anchor, strictly clamped & pixel-snapped!
 	var px: float = anchor_rect.end.x + 14.0
 	if px + total_w > vp.x - 12.0:
 		px = anchor_rect.position.x - total_w - 14.0
@@ -138,7 +146,7 @@ func show_preview(
 		px = clampf((vp.x - total_w) * 0.5, 12.0, maxf(12.0, vp.x - total_w - 12.0))
 	var py: float = anchor_rect.position.y + (anchor_rect.size.y - total_h) * 0.5
 	py = clampf(py, 54.0, maxf(54.0, vp.y - total_h - 16.0))
-	_root_panel.position = Vector2(px, py)
+	_root_panel.position = Vector2(roundf(px), roundf(py))
 
 
 func toggle_face_if_visible(view_state: Dictionary) -> void:
@@ -197,55 +205,55 @@ func _build() -> void:
 	_info_panel = PanelContainer.new()
 	_info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ips: StyleBoxFlat = StyleBoxFlat.new()
-	ips.bg_color = Color(0.11, 0.11, 0.14, 0.95)
-	ips.border_color = Color(0.32, 0.28, 0.22)
+	ips.bg_color = Color(0.085, 0.092, 0.118, 0.97)
+	ips.border_color = Color(0.38, 0.33, 0.25)
 	ips.set_border_width_all(1)
 	ips.set_corner_radius_all(8)
-	ips.content_margin_left = 12
-	ips.content_margin_right = 12
-	ips.content_margin_top = 10
-	ips.content_margin_bottom = 10
+	ips.content_margin_left = 14
+	ips.content_margin_right = 14
+	ips.content_margin_top = 12
+	ips.content_margin_bottom = 12
 	_info_panel.add_theme_stylebox_override("panel", ips)
 	_hbox.add_child(_info_panel)
 
 	var v: VBoxContainer = VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 6)
 	_info_panel.add_child(v)
 
 	var title_row: HBoxContainer = HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_row.add_theme_constant_override("separation", 6)
+	title_row.add_theme_constant_override("separation", 8)
 	v.add_child(title_row)
 
-	_class_icon = TabletopAssets.make_icon_rect(null, Vector2(24, 24))
+	_class_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
 	_class_icon.visible = false
 	title_row.add_child(_class_icon)
 
 	_title_lbl = Label.new()
 	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_lbl.add_theme_font_size_override("font_size", 18)
-	_title_lbl.modulate = Color(0.96, 0.88, 0.64)
+	CardFonts.apply_title(_title_lbl, 30)
+	_title_lbl.modulate = Color(0.98, 0.90, 0.66)
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_row.add_child(_title_lbl)
 
-	_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(24, 24))
+	_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
 	_slot_icon.visible = false
 	title_row.add_child(_slot_icon)
 
 	_en_lbl = Label.new()
-	_en_lbl.custom_minimum_size = Vector2(266, 0)
-	_en_lbl.add_theme_font_size_override("font_size", 12)
-	_en_lbl.modulate = Color(0.68, 0.72, 0.78)
+	_en_lbl.custom_minimum_size = Vector2(384, 0)
+	CardFonts.apply_hei(_en_lbl, 14)
+	_en_lbl.modulate = Color(0.72, 0.76, 0.82)
 	_en_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_en_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_en_lbl)
 
 	_meta_lbl = Label.new()
-	_meta_lbl.custom_minimum_size = Vector2(266, 0)
-	_meta_lbl.add_theme_font_size_override("font_size", 12)
-	_meta_lbl.modulate = Color(0.60, 0.82, 0.74)
+	_meta_lbl.custom_minimum_size = Vector2(384, 0)
+	CardFonts.apply_hei(_meta_lbl, 14)
+	_meta_lbl.modulate = Color(0.62, 0.86, 0.78)
 	_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_meta_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_meta_lbl)
@@ -256,20 +264,16 @@ func _build() -> void:
 
 	_body_lbl = RichTextLabel.new()
 	_body_lbl.bbcode_enabled = true
-	_body_lbl.fit_content = false
-	_body_lbl.scroll_active = true
+	_body_lbl.fit_content = true
+	_body_lbl.scroll_active = false
 	_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body_lbl.add_theme_font_size_override("normal_font_size", 12)
-	_body_lbl.add_theme_font_size_override("bold_font_size", 12)
-	_body_lbl.add_theme_font_size_override("italics_font_size", 11)
-	_body_lbl.add_theme_font_size_override("bold_italics_font_size", 12)
-	_body_lbl.add_theme_color_override("default_color", Color(0.90, 0.89, 0.85))
+	CardFonts.apply_card_body(_body_lbl, 19)
 	_body_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_body_lbl)
 
 	_hint_lbl = Label.new()
 	_hint_lbl.text = "提示：右键卡牌可打开操作菜单与放大检视"
-	_hint_lbl.add_theme_font_size_override("font_size", 11)
-	_hint_lbl.modulate = Color(0.76, 0.66, 0.44)
+	CardFonts.apply_hei(_hint_lbl, 13)
+	_hint_lbl.modulate = Color(0.80, 0.70, 0.48)
 	_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_hint_lbl)

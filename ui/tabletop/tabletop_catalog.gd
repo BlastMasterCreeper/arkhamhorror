@@ -772,7 +772,7 @@ static func card_type_label(definition_id: String, raw_type: String = "") -> Str
 			return raw_type
 
 
-static func card_stats_bbcode(definition_id: String, back_face: bool = false) -> String:
+static func card_stats_bbcode(definition_id: String, back_face: bool = false, icon_size: int = 18) -> String:
 	var info: Dictionary = card_info(definition_id)
 	if info.is_empty():
 		return ""
@@ -791,7 +791,7 @@ static func card_stats_bbcode(definition_id: String, back_face: bool = false) ->
 			int(info.get("health", 0)),
 			int(info.get("sanity", 0)),
 		]
-		return ArkhamIcons.format_bbcode(stat_str, 14)
+		return "[b]%s[/b]" % ArkhamIcons.format_bbcode(stat_str, icon_size)
 
 	# Agenda / Act thresholds on front
 	if info.has("doom_threshold") and not back_face:
@@ -847,29 +847,29 @@ static func card_stats_bbcode(definition_id: String, back_face: bool = false) ->
 
 	if parts.is_empty():
 		return ""
-	return ArkhamIcons.format_bbcode(" · ".join(parts), 14)
+	return "[b]%s[/b]" % ArkhamIcons.format_bbcode(" · ".join(parts), icon_size)
 
 
-static func card_text(definition_id: String, back_face: bool = false) -> String:
+static func card_text(definition_id: String, back_face: bool = false, icon_size: int = 18) -> String:
 	if definition_id == "":
 		return ""
 	var sections: PackedStringArray = PackedStringArray()
 
 	var traits_s: String = card_traits(definition_id, back_face)
 	if traits_s != "":
-		sections.append("[color=#d8c290][b][i]%s[/i][/b][/color]" % traits_s)
+		sections.append("[color=#ecd69f][b][i]%s[/i][/b][/color]" % traits_s)
 
-	var stats_s: String = card_stats_bbcode(definition_id, back_face)
+	var stats_s: String = card_stats_bbcode(definition_id, back_face, icon_size)
 	if stats_s != "":
-		sections.append(stats_s)
+		sections.append("[color=#e8e4d8]%s[/color]" % stats_s)
 
 	var raw_body: String = CardTextCatalog.display_text(StringName(definition_id), back_face)
 	if raw_body != "":
-		sections.append(CardTextCatalog.to_bbcode(raw_body, 14))
+		sections.append(CardTextCatalog.to_bbcode(raw_body, icon_size))
 
 	var raw_flavor: String = CardTextCatalog.display_flavor(StringName(definition_id), back_face)
 	if raw_flavor != "":
-		sections.append("[color=#9c968a][i]%s[/i][/color]" % CardTextCatalog.to_bbcode(raw_flavor, 13))
+		sections.append("[color=#b2aba0][i]%s[/i][/color]" % CardTextCatalog.to_bbcode(raw_flavor, maxi(14, icon_size - 1)))
 
 	return "\n".join(sections)
 

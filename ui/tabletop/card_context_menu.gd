@@ -234,7 +234,7 @@ func open_for_card(
 	var msz: Vector2 = _ctx_panel.size
 	var px: float = clampf(screen_pos.x + 8.0, 10.0, maxf(10.0, vp.x - msz.x - 10.0))
 	var py: float = clampf(screen_pos.y + 6.0, 48.0, maxf(48.0, vp.y - msz.y - 10.0))
-	_ctx_panel.position = Vector2(px, py)
+	_ctx_panel.position = Vector2(roundf(px), roundf(py))
 	_ctx_panel.pivot_offset = Vector2(0.0, 0.0)
 	_ctx_panel.scale = Vector2(0.92, 0.92)
 	var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -265,7 +265,7 @@ func open_inspector(
 
 func _refresh_inspector_contents() -> void:
 	var is_land: bool = TabletopCatalog.is_landscape(_insp_def_id)
-	var art_size: Vector2 = Vector2(464, 326) if is_land else Vector2(326, 456)
+	var art_size: Vector2 = Vector2(480, 338) if is_land else Vector2(350, 490)
 	_insp_art_frame.custom_minimum_size = art_size
 	var tex: ImageTexture = _art_cache.get_card_texture(_insp_def_id, _insp_back) if _art_cache != null else null
 	_insp_art_rect.texture = tex
@@ -308,7 +308,7 @@ func _refresh_inspector_contents() -> void:
 	_insp_meta_lbl.text = " · ".join(meta_parts)
 
 	var lines: PackedStringArray = PackedStringArray()
-	var txt: String = TabletopCatalog.card_text(_insp_def_id, _insp_back)
+	var txt: String = TabletopCatalog.card_text(_insp_def_id, _insp_back, 22)
 	if txt != "":
 		lines.append(txt)
 	var tokens: Dictionary = cinfo.get("tokens", {}) as Dictionary
@@ -320,13 +320,13 @@ func _refresh_inspector_contents() -> void:
 				var ks: String = str(k)
 				var prefix: String = ""
 				if ks == "damage":
-					prefix = ArkhamIcons.bb("damage", 14) + " "
+					prefix = ArkhamIcons.bb("damage", 19) + " "
 				elif ks == "horror":
-					prefix = ArkhamIcons.bb("horror", 14) + " "
+					prefix = ArkhamIcons.bb("horror", 19) + " "
 				elif ks == "doom":
-					prefix = ArkhamIcons.bb("mythos", 14) + " "
+					prefix = ArkhamIcons.bb("mythos", 19) + " "
 				elif ks == "clue":
-					prefix = ArkhamIcons.bb("compass", 14) + " "
+					prefix = ArkhamIcons.bb("compass", 19) + " "
 				tok_parts.append("%s%s ×%d" % [prefix, TabletopCatalog.resource_label(ks), amt])
 		if not tok_parts.is_empty():
 			lines.append("\n[color=#f2cf6b][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
@@ -519,38 +519,38 @@ func _build_inspector_modal() -> void:
 	var right_v: VBoxContainer = VBoxContainer.new()
 	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_v.custom_minimum_size = Vector2(360, 0)
-	right_v.add_theme_constant_override("separation", 6)
+	right_v.custom_minimum_size = Vector2(490, 0)
+	right_v.add_theme_constant_override("separation", 8)
 	split.add_child(right_v)
 
 	var title_row: HBoxContainer = HBoxContainer.new()
-	title_row.add_theme_constant_override("separation", 8)
+	title_row.add_theme_constant_override("separation", 10)
 	right_v.add_child(title_row)
 
-	_insp_class_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
+	_insp_class_icon = TabletopAssets.make_icon_rect(null, Vector2(32, 32))
 	_insp_class_icon.visible = false
 	title_row.add_child(_insp_class_icon)
 
 	_insp_title_lbl = Label.new()
 	_insp_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_insp_title_lbl.add_theme_font_size_override("font_size", 22)
+	CardFonts.apply_title(_insp_title_lbl, 34)
 	_insp_title_lbl.modulate = Color(0.98, 0.90, 0.64)
 	_insp_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_row.add_child(_insp_title_lbl)
 
-	_insp_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(28, 28))
+	_insp_slot_icon = TabletopAssets.make_icon_rect(null, Vector2(32, 32))
 	_insp_slot_icon.visible = false
 	title_row.add_child(_insp_slot_icon)
 
 	_insp_sub_lbl = Label.new()
-	_insp_sub_lbl.add_theme_font_size_override("font_size", 13)
-	_insp_sub_lbl.modulate = Color(0.66, 0.72, 0.78)
+	CardFonts.apply_hei(_insp_sub_lbl, 15)
+	_insp_sub_lbl.modulate = Color(0.72, 0.76, 0.82)
 	_insp_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right_v.add_child(_insp_sub_lbl)
 
 	_insp_meta_lbl = Label.new()
-	_insp_meta_lbl.add_theme_font_size_override("font_size", 12)
-	_insp_meta_lbl.modulate = Color(0.56, 0.84, 0.76)
+	CardFonts.apply_hei(_insp_meta_lbl, 15)
+	_insp_meta_lbl.modulate = Color(0.60, 0.86, 0.78)
 	right_v.add_child(_insp_meta_lbl)
 
 	right_v.add_child(HSeparator.new())
@@ -559,10 +559,7 @@ func _build_inspector_modal() -> void:
 	_insp_body_rt.bbcode_enabled = true
 	_insp_body_rt.scroll_active = true
 	_insp_body_rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_insp_body_rt.add_theme_font_size_override("normal_font_size", 14)
-	_insp_body_rt.add_theme_font_size_override("bold_font_size", 14)
-	_insp_body_rt.add_theme_font_size_override("italics_font_size", 13)
-	_insp_body_rt.add_theme_color_override("default_color", Color(0.92, 0.90, 0.86))
+	CardFonts.apply_card_body(_insp_body_rt, 21)
 	right_v.add_child(_insp_body_rt)
 
 	_insp_actions_flow = HFlowContainer.new()

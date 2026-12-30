@@ -18,3 +18,15 @@ config/features=PackedStringArray("4.6")
 [debug]
 
 gdscript/warnings/untyped_declaration=1
+
+[display]
+
+window/dpi/allow_hidpi=true
+
+[gui]
+
+theme/default_font_antialiasing=1
+theme/default_font_hinting=1
+theme/default_font_subpixel_positioning=0
+theme/default_font_generate_mipmaps=false
+theme/default_font_multichannel_signed_distance_field=false

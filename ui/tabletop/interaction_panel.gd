@@ -686,8 +686,8 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = "%s  ·  %s" % [title, type_lbl]
-	title_lbl.add_theme_font_size_override("font_size", 18)
-	title_lbl.modulate = Color(0.98, 0.94, 0.86)
+	CardFonts.apply_title(title_lbl, 26)
+	title_lbl.modulate = Color(0.98, 0.92, 0.72)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title_lbl)
 
@@ -705,10 +705,10 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	var cw: CardWidget = CardWidget.new()
 	cw.hover_scale = 1.03
 	split.add_child(cw)
-	cw.setup(card_id, def_id, _art_cache, Vector2(146, 204), false, false)
+	cw.setup(card_id, def_id, _art_cache, Vector2(164, 230), false, false)
 	cw.set_visual_flags(true, accent_col, false, false)
 	_wire_card_hover(cw)
-	cw.pivot_offset = Vector2(73, 102)
+	cw.pivot_offset = Vector2(82, 115)
 	cw.scale = Vector2(0.80, 0.80)
 	cw.modulate.a = 0.0
 	var pop_tw: Tween = cw.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -723,8 +723,8 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	if en_title != "":
 		var en_lbl: Label = Label.new()
 		en_lbl.text = en_title
-		en_lbl.add_theme_font_size_override("font_size", 11)
-		en_lbl.modulate = Color(0.62, 0.66, 0.74)
+		CardFonts.apply_hei(en_lbl, 13)
+		en_lbl.modulate = Color(0.68, 0.72, 0.80)
 		info_col.add_child(en_lbl)
 
 	var body_panel: PanelContainer = PanelContainer.new()
@@ -745,10 +745,9 @@ func _build_encounter_reveal_modal(card_id: String) -> void:
 	body_rt.bbcode_enabled = true
 	body_rt.fit_content = true
 	body_rt.scroll_active = true
-	body_rt.custom_minimum_size = Vector2(360, 128)
-	body_rt.add_theme_font_size_override("normal_font_size", 13)
-	body_rt.add_theme_color_override("default_color", Color(0.92, 0.91, 0.86))
-	var full_text: String = TabletopCatalog.card_text(def_id, false)
+	body_rt.custom_minimum_size = Vector2(440, 150)
+	CardFonts.apply_card_body(body_rt, 18)
+	var full_text: String = TabletopCatalog.card_text(def_id, false, 19)
 	body_rt.text = full_text if full_text != "" else "（准备结算卡牌效果）"
 	body_panel.add_child(body_rt)
 
