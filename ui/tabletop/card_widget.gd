@@ -10,7 +10,15 @@ signal card_right_clicked(card_id: String, definition_id: String)
 signal card_right_clicked_at(card_id: String, definition_id: String, back_face: bool, screen_pos: Vector2)
 signal card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal card_unhovered(card_id: String)
+signal card_long_pressed(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2)
 signal action_badge_pressed(entry_id: String)
+
+const LONG_PRESS_SEC: float = 0.32
+static var _global_long_press_cb: Callable = Callable()
+
+
+static func set_long_press_handler(cb: Callable) -> void:
+	_global_long_press_cb = cb
 
 var card_id: String = ""
 var definition_id: String = ""
@@ -26,7 +34,9 @@ var drag_enabled: bool = false
 
 var _left_pressed: bool = false
 var _left_press_pos: Vector2 = Vector2.ZERO
+var _left_hold_time: float = 0.0
 var _drag_started: bool = false
+var _long_press_triggered: bool = false
 
 var _art_cache: CardArtCache = null
 var _shadow_panel: Panel
@@ -74,6 +84,29 @@ func _process(delta: float) -> void:
 			style.border_color = Color(col.r, col.g, col.b, pulse)
 			style.shadow_color = Color(col.r, col.g, col.b, 0.42 * pulse)
 
+	if _left_pressed and not _drag_started and not _long_press_triggered:
+		var mpos: Vector2 = get_viewport().get_mouse_position()
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_left_pressed = false
+			_left_hold_time = 0.0
+			return
+		if mpos.distance_to(_left_press_pos) >= 12.0:
+			if drag_enabled:
+				_drag_started = true
+				_left_pressed = false
+				card_drag_started.emit(card_id, definition_id, mpos)
+			else:
+				_left_pressed = false
+				_left_hold_time = 0.0
+			return
+		_left_hold_time += delta
+		if _left_hold_time >= LONG_PRESS_SEC:
+			_long_press_triggered = true
+			var grect: Rect2 = get_global_rect()
+			card_long_pressed.emit(card_id, definition_id, back_face, grect)
+			if _global_long_press_cb.is_valid():
+				_global_long_press_cb.call(card_id, definition_id, back_face, grect)
+
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -82,28 +115,41 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_left_pressed = true
 				_left_press_pos = get_viewport().get_mouse_position()
+				_left_hold_time = 0.0
 				_drag_started = false
+				_long_press_triggered = false
 				accept_event()
 			else:
-				if _left_pressed:
+				if _left_pressed or _long_press_triggered:
+					var was_long: bool = _long_press_triggered
+					var was_drag: bool = _drag_started
 					_left_pressed = false
-					if not _drag_started:
-						card_clicked.emit(card_id, definition_id)
+					_left_hold_time = 0.0
 					_drag_started = false
+					_long_press_triggered = false
+					if not was_drag and not was_long:
+						card_clicked.emit(card_id, definition_id)
 					accept_event()
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 			_left_pressed = false
+			_left_hold_time = 0.0
 			_drag_started = false
+			_long_press_triggered = false
 			card_right_clicked.emit(card_id, definition_id)
 			card_right_clicked_at.emit(card_id, definition_id, back_face, get_viewport().get_mouse_position())
 			accept_event()
-	elif event is InputEventMouseMotion and _left_pressed and drag_enabled and not _drag_started:
+	elif event is InputEventMouseMotion and _left_pressed and not _drag_started and not _long_press_triggered:
 		var mpos: Vector2 = get_viewport().get_mouse_position()
 		if mpos.distance_to(_left_press_pos) >= 10.0:
-			_drag_started = true
-			_left_pressed = false
-			card_drag_started.emit(card_id, definition_id, mpos)
-			accept_event()
+			if drag_enabled:
+				_drag_started = true
+				_left_pressed = false
+				_left_hold_time = 0.0
+				card_drag_started.emit(card_id, definition_id, mpos)
+				accept_event()
+			else:
+				_left_pressed = false
+				_left_hold_time = 0.0
 
 
 func setup(

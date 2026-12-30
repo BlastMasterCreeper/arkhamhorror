@@ -455,7 +455,7 @@ func _build_difficulty_cover(payload: Dictionary) -> void:
 	_wire_card_hover(cw)
 
 	var cap: Label = Label.new()
-	cap.text = "悬停查看剧本参考卡译文"
+	cap.text = "长按查看剧本参考卡译文"
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.add_theme_font_size_override("font_size", 11)
 	cap.modulate = Color(0.68, 0.72, 0.78)
@@ -1227,7 +1227,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 		_build_header_strip(
 			"遭遇显现 · 投入卡牌",
 			"%s · %s检定" % [TabletopCatalog.card_title(src_def, src_cid), skill_name],
-			"点击下方手牌即可横向勾选投入图标（悬停卡面可看完整译文）。"
+			"点击下方手牌即可横向勾选投入图标（长按卡面可滑出完整译文）。"
 		)
 	else:
 		var src_suffix: String = ""
@@ -1236,7 +1236,7 @@ func _build_skill_test_commit_banner(payload: Dictionary) -> void:
 		_build_header_strip(
 			"技能检定 · 投入卡牌",
 			"%s · %s检定%s" % [test_zh, skill_name, src_suffix],
-			"点击下方手牌投入匹配或万能图标；悬停任意卡面可查看完整效果。"
+			"点击下方手牌投入匹配或万能图标；长按任意卡面可滑出完整效果。"
 		)
 
 	# Unified Breakdown Card (Equation + Printed Base / Modifiers / Difficulty / Committed Icons)

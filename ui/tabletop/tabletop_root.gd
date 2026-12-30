@@ -463,7 +463,7 @@ func _build_tabletop_ui() -> void:
 	enc_col.add_child(_enc_discard_btn)
 
 	var story_hint: Label = Label.new()
-	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停任意卡牌时从屏幕边栏自动滑出详情"
+	story_hint.text = "密谋（左）· 场景（右）横排推进\n长按任意卡牌从屏幕边栏滑出详情 · 右键打开菜单"
 	story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -639,7 +639,7 @@ func _build_tabletop_ui() -> void:
 	_hand_panel.add_child(hand_overlay_host)
 
 	var hand_tag: Label = Label.new()
-	hand_tag.text = "手牌区 · 向上拖动至牌桌打出 / 右键检视"
+	hand_tag.text = "手牌区 · 向上拖动至牌桌打出 / 长按看详情 / 右键菜单"
 	hand_tag.position = Vector2(6, 2)
 	hand_tag.add_theme_font_size_override("font_size", 10)
 	hand_tag.modulate = Color(0.56, 0.64, 0.72, 0.85)
@@ -719,7 +719,7 @@ func _build_tabletop_ui() -> void:
 	_motion_layer.bind_art_cache(_art_cache)
 	add_child(_motion_layer)
 
-	# On-demand Slide-Out Edge Detail Sidebar (full-width tabletop when idle; slides cleanly from right/left edge on hover at z=140!)
+	# On-demand Slide-Out Edge Detail Sidebar (opened ONLY on CardWidget long-press; full-width tabletop when idle!)
 	_preview_popup = CardPreviewPopup.new()
 	_preview_popup.bind_art_cache(_art_cache)
 	_preview_popup.set_docked_mode(true)
@@ -728,6 +728,7 @@ func _build_tabletop_ui() -> void:
 			_context_menu.open_inspector(cid, did, bf, _view_state)
 	)
 	add_child(_preview_popup)
+	CardWidget.set_long_press_handler(_on_card_long_pressed)
 
 	_context_menu = CardContextMenu.new()
 	_context_menu.bind_art_cache(_art_cache)
@@ -2303,7 +2304,7 @@ func _auto_continue_turn_loop(end_turn_passed: bool, status_tag: String, forfeit
 			return
 		var left_acts: int = int(inv0.get("actions_remaining", 0))
 		if left_acts > 0:
-			_set_status("剩余 %d 点行动 · 左键操作卡牌/地点，右键打开菜单" % left_acts, Color(0.62, 0.90, 0.72))
+			_set_status("剩余 %d 点行动 · 左键操作 / 长按卡牌看详情 / 右键菜单" % left_acts, Color(0.62, 0.90, 0.72))
 		else:
 			_set_status("行动点已用尽 · 可使用快速能力或点右下角结束回合", Color(0.96, 0.82, 0.44))
 	_refresh_view()
@@ -2342,16 +2343,26 @@ func _advance_to_next_round(forfeited_acts: int = 0, auto_advanced: bool = false
 	_refresh_view()
 
 
-func _on_card_hovered(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2) -> void:
+func _exit_tree() -> void:
+	CardWidget.set_long_press_handler(Callable())
+
+
+func _on_card_hovered(_card_id: String, _definition_id: String, _back_face: bool, _global_rect: Rect2) -> void:
+	# Detail sidebar opens ONLY on long-press (not hover) to avoid distracting popups while moving the cursor.
+	pass
+
+
+func _on_card_unhovered(_card_id: String) -> void:
+	pass
+
+
+func _on_card_long_pressed(card_id: String, definition_id: String, back_face: bool, global_rect: Rect2) -> void:
 	if _dragging_card_id != "":
 		return
 	if _context_menu != null and _context_menu.is_any_open():
 		return
-	_preview_popup.show_preview(card_id, definition_id, back_face, global_rect, _view_state)
-
-
-func _on_card_unhovered(card_id: String) -> void:
-	_preview_popup.hide_preview(card_id)
+	if _preview_popup != null:
+		_preview_popup.show_preview(card_id, definition_id, back_face, global_rect, _view_state)
 
 
 func _on_toggle_rng_mode_pressed() -> void:

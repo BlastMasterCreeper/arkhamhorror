@@ -17,6 +17,7 @@ var _dock_vbox: VBoxContainer
 var _dock_hdr: HBoxContainer
 var _dock_flip_btn: Button
 var _dock_inspect_btn: Button
+var _dock_close_btn: Button
 var _art_stage: CenterContainer
 var _art_frame: PanelContainer
 var _art_rect: TextureRect
@@ -35,34 +36,31 @@ var _current_card_id: String = ""
 var _current_def_id: String = ""
 var _current_back: bool = false
 var _last_view_state: Dictionary = {}
-var _hide_delay_left: float = -1.0
-var _pointer_was_inside: bool = false
 var _fade_tween: Tween = null
 var _dock_width: float = 388.0
-var _dock_side: String = "right" # "right" or "left" (auto-avoids hovered card on the far right!)
+var _dock_side: String = "right" # "right" or "left" (auto-avoids long-pressed card on the far right!)
+var _opened_frame: int = -1
 
 
 func _ready() -> void:
 	_rebuild_if_needed()
 
 
-func _process(delta: float) -> void:
+func _input(event: InputEvent) -> void:
 	if not _docked_mode or not visible:
 		return
-	var inside: bool = _root_panel != null and _root_panel.get_global_rect().has_point(get_viewport().get_mouse_position())
-	if inside:
-		_pointer_was_inside = true
-		_hide_delay_left = -1.0
-		return
-	if _pointer_was_inside:
-		_pointer_was_inside = false
-		if _hide_delay_left < 0.0:
-			_hide_delay_left = 0.14
-	if _hide_delay_left > 0.0:
-		_hide_delay_left -= delta
-		if _hide_delay_left <= 0.0:
-			_hide_delay_left = -1.0
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
 			_fade_out_docked()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and Engine.get_process_frames() > _opened_frame:
+			var inside: bool = _root_panel != null and _root_panel.get_global_rect().has_point(get_viewport().get_mouse_position())
+			if not inside:
+				# Clicking anywhere outside smoothly dismisses the sidebar without blocking the click itself!
+				_fade_out_docked()
 
 
 func set_docked_mode(enabled: bool) -> void:
@@ -188,8 +186,7 @@ func show_preview(
 			body_lines.append("\n[color=#f2d16b][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
 	if _docked_mode:
-		_hide_delay_left = -1.0
-		_pointer_was_inside = false
+		_opened_frame = Engine.get_process_frames()
 		if _fade_tween != null and _fade_tween.is_valid():
 			_fade_tween.kill()
 		if _empty_lbl != null:
@@ -206,12 +203,14 @@ func show_preview(
 			_dock_flip_btn.text = "⇄ 看正面" if back_face else "⇄ 翻背面"
 		if _dock_inspect_btn != null:
 			_dock_inspect_btn.visible = true
-		_hint_lbl.text = "移离卡牌自动收起 · 移入此处可滚动或翻面"
+		if _dock_close_btn != null:
+			_dock_close_btn.visible = true
+		_hint_lbl.text = "长按其他卡牌切换 · 点击边栏外或按 Esc 收起"
 
 		var vp: Vector2 = get_viewport_rect().size
 		var desired_side: String = _dock_side
 		if anchor_rect.size.x > 4.0:
-			# Default slide-out from RIGHT screen edge; if hovered card sits inside the right edge band, slide from LEFT edge so it NEVER covers the hovered card!
+			# Default slide-out from RIGHT screen edge; if long-pressed card sits inside the right edge band, slide from LEFT edge!
 			desired_side = "left" if anchor_rect.end.x > (vp.x - _dock_width - 20.0) else "right"
 		var side_changed: bool = desired_side != _dock_side
 		_dock_side = desired_side
@@ -298,21 +297,13 @@ func hide_preview(card_id: String = "") -> void:
 	if card_id != "" and card_id != _current_card_id:
 		return
 	if _docked_mode:
-		if card_id == "":
-			# Explicit force-hide (drag / context menu / undo / refresh)
-			_hide_immediately()
-			return
-		# Card unhovered -> brief grace period so player can slide pointer in to scroll/flip, else fade out cleanly
-		if visible:
-			_hide_delay_left = 0.20
+		_hide_immediately()
 		return
 	visible = false
 	_current_card_id = ""
 
 
 func _hide_immediately() -> void:
-	_hide_delay_left = -1.0
-	_pointer_was_inside = false
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	visible = false
@@ -327,11 +318,12 @@ func _fade_out_docked() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	var slide_out_dx: float = -28.0 if _dock_side == "left" else 28.0
+	var closing_id: String = _current_card_id
 	_fade_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_fade_tween.tween_property(self, "position:x", roundf(position.x + slide_out_dx), 0.12)
 	_fade_tween.tween_property(self, "modulate:a", 0.0, 0.12)
 	_fade_tween.finished.connect(func() -> void:
-		if _hide_delay_left < 0.0 and not _pointer_was_inside:
+		if _current_card_id == closing_id:
 			visible = false
 			modulate.a = 1.0
 			_current_card_id = ""
@@ -413,6 +405,11 @@ func _build_docked() -> void:
 			inspect_requested.emit(_current_card_id, _current_def_id, _current_back)
 	)
 	_dock_hdr.add_child(_dock_inspect_btn)
+
+	_dock_close_btn = _make_dock_btn("✕", Color(0.20, 0.15, 0.18), Color(0.62, 0.40, 0.44))
+	_dock_close_btn.visible = false
+	_dock_close_btn.pressed.connect(_fade_out_docked)
+	_dock_hdr.add_child(_dock_close_btn)
 
 	# Fixed-Height Centered Art Stage (eliminates layout jumps between portrait and landscape cards!)
 	_art_stage = CenterContainer.new()
@@ -509,7 +506,7 @@ func _build_docked() -> void:
 	_body_scroll.add_child(_body_lbl)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = "悬停任意卡牌实时切换 · 右键卡牌可打开操作菜单"
+	_hint_lbl.text = "长按其他卡牌切换 · 点击边栏外或按 Esc 收起"
 	CardFonts.apply_hei(_hint_lbl, 12)
 	_hint_lbl.modulate = Color(0.76, 0.68, 0.50)
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
