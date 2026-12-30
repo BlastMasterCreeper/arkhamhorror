@@ -10,6 +10,35 @@ static var _aliases: Dictionary = {}
 static var _loaded: bool = false
 static var _re_trait: RegEx = null
 static var _re_card_ref: RegEx = null
+static var _re_name_sep: RegEx = null
+static var _re_trait_dot: RegEx = null
+static var _re_has_cjk: RegEx = null
+
+
+static func _normalize_name_sep(s: String) -> String:
+	if s == "" or (not s.contains("·") and not s.contains("•") and not s.contains("・")):
+		return s
+	if _re_name_sep == null:
+		_re_name_sep = RegEx.new()
+		_re_name_sep.compile("(?<=[\\x{4e00}-\\x{9fff}A-Za-z0-9])[·•・](?=[\\x{4e00}-\\x{9fff}A-Za-z0-9])")
+	return _re_name_sep.sub(s, "﹒", true)
+
+
+static func _normalize_traits(s: String) -> String:
+	var out: String = _normalize_name_sep(s).strip_edges()
+	if out == "":
+		return ""
+	if _re_has_cjk == null:
+		_re_has_cjk = RegEx.new()
+		_re_has_cjk.compile("[\\x{4e00}-\\x{9fff}]")
+	if _re_has_cjk.search(out) != null:
+		while out.ends_with(".") or out.ends_with(" "):
+			out = out.left(out.length() - 1)
+		if _re_trait_dot == null:
+			_re_trait_dot = RegEx.new()
+			_re_trait_dot.compile("\\.\\s*")
+		out = _re_trait_dot.sub(out, "，", true)
+	return out
 
 
 static func ensure_loaded() -> void:
@@ -104,57 +133,57 @@ static func _strip_unique_star(name_s: String) -> String:
 
 static func display_title(definition_id: StringName) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
-	var name_zh: String = _strip_unique_star(str(zh.get("name", "")))
+	var name_zh: String = _normalize_name_sep(_strip_unique_star(str(zh.get("name", ""))))
 	if name_zh != "":
 		return name_zh
-	var t: String = CardRegistry.title(definition_id)
+	var t: String = _normalize_name_sep(CardRegistry.title(definition_id))
 	return t if t != "" else str(definition_id)
 
 
 static func display_subname(definition_id: StringName, face_b: bool = false) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
-		var bsn: String = str(zh.get("back_subname", ""))
+		var bsn: String = _normalize_name_sep(str(zh.get("back_subname", "")))
 		if bsn != "":
 			return bsn
-	return str(zh.get("subname", ""))
+	return _normalize_name_sep(str(zh.get("subname", "")))
 
 
 static func display_traits(definition_id: StringName, face_b: bool = false) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
-		var bt: String = str(zh.get("back_traits", ""))
+		var bt: String = _normalize_traits(str(zh.get("back_traits", "")))
 		if bt != "":
 			return bt
-	return str(zh.get("traits", ""))
+	return _normalize_traits(str(zh.get("traits", "")))
 
 
 static func display_text(definition_id: StringName, face_b: bool = false) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
-		var back_zh: String = str(zh.get("back_text", ""))
+		var back_zh: String = _normalize_name_sep(str(zh.get("back_text", "")))
 		if back_zh != "":
 			return back_zh
-		return CardRegistry.back_text(definition_id)
-	var text_zh: String = str(zh.get("text", ""))
+		return _normalize_name_sep(CardRegistry.back_text(definition_id))
+	var text_zh: String = _normalize_name_sep(str(zh.get("text", "")))
 	if text_zh != "":
 		return text_zh
-	return str(CardRegistry.definition_data(definition_id).get("text", ""))
+	return _normalize_name_sep(str(CardRegistry.definition_data(definition_id).get("text", "")))
 
 
 static func display_flavor(definition_id: StringName, face_b: bool = false) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
 	if face_b:
-		return str(zh.get("back_flavor", ""))
-	return str(zh.get("flavor", ""))
+		return _normalize_name_sep(str(zh.get("back_flavor", "")))
+	return _normalize_name_sep(str(zh.get("flavor", "")))
 
 
 static func display_back_name(definition_id: StringName) -> String:
 	var zh: Dictionary = zh_entry(definition_id)
-	var bn: String = _strip_unique_star(str(zh.get("back_name", "")))
+	var bn: String = _normalize_name_sep(_strip_unique_star(str(zh.get("back_name", ""))))
 	if bn != "":
 		return bn
-	return CardRegistry.back_name(definition_id)
+	return _normalize_name_sep(CardRegistry.back_name(definition_id))
 
 
 static func to_bbcode(raw: String, icon_size: int = 14) -> String:

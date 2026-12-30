@@ -1643,7 +1643,7 @@ func _render_resolution_if_done() -> void:
 	match res_code:
 		"R1":
 			_resolution_title.text = "🔥 结局 1 · 宅邸化为灰烬"
-			_resolution_body.text = "你听从了丽塔·钱德勒的警告，将吞噬一切的宅邸付之一炬。食尸鬼祭司已伏诛，第一幕《聚集于此》胜利通关！"
+			_resolution_body.text = "你听从了丽塔﹒钱德勒的警告，将吞噬一切的宅邸付之一炬。食尸鬼祭司已伏诛，第一幕《聚集于此》胜利通关！"
 		"R2":
 			_resolution_title.text = "🏛 结局 2 · 宅邸仍旧矗立"
 			_resolution_body.text = "你击败了食尸鬼祭司并拒绝烧毁你的家。虽然保住了宅邸，但丽塔对你充满戒心……第一幕《聚集于此》胜利通关！"
@@ -1652,7 +1652,7 @@ func _render_resolution_if_done() -> void:
 			_resolution_body.text = "毁灭标记已满，成群食尸鬼冲破房屋涌入阿卡姆街道。"
 		"R_DEFEATED":
 			_resolution_title.text = "💀 调查员被击败"
-			_resolution_body.text = "罗兰·班克斯在书房深处的恐怖中倒下了。"
+			_resolution_body.text = "罗兰﹒班克斯在书房深处的恐怖中倒下了。"
 		_:
 			_resolution_title.text = "第一幕结束 · %s" % res_code
 			_resolution_body.text = "已抵达剧本结局记录：%s" % res_code
@@ -2471,7 +2471,7 @@ func _localize_log_text(raw: String) -> String:
 			s = s.substr(0, m.get_start()) + zh_name + s.substr(m.get_end())
 
 	# 3. Translate known entity IDs & English skill-test labels
-	s = s.replace("inv_roland", "罗兰·班克斯")
+	s = s.replace("inv_roland", "罗兰﹒班克斯")
 	s = s.replace("loc_study", "书房")
 	s = s.replace("loc_hallway", "门厅")
 	s = s.replace("loc_attic", "阁楼")
