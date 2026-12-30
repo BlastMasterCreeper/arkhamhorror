@@ -196,11 +196,9 @@ func bind_art_cache(cache: CardArtCache) -> void:
 	_art_cache = cache
 
 
-## 留出右侧固定详情栏安全区，确保所有模态弹窗与遮罩均只居中于左侧牌桌区，绝不遮挡或压暗右侧卡牌详情栏！
+## 留出右侧固定详情栏安全区，确保所有模态弹窗居中于左侧牌桌区（遮罩通铺全屏无色差断层，右侧详情栏位于更高层级且可交互）。
 func set_right_safe_margin(margin_px: float) -> void:
 	_right_safe_margin = maxf(0.0, margin_px)
-	if _backdrop != null:
-		_backdrop.offset_right = -_right_safe_margin
 	if _center_host != null:
 		_center_host.offset_right = -_right_safe_margin
 	if _top_host != null:
@@ -341,7 +339,6 @@ func _build_shell() -> void:
 	_backdrop.offset_top = 46
 	_backdrop.color = Color(0.02, 0.03, 0.05, 0.72)
 	_backdrop.visible = false
-	_backdrop.offset_right = -_right_safe_margin
 	add_child(_backdrop)
 
 	_center_host = CenterContainer.new()

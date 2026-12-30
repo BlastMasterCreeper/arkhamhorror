@@ -464,7 +464,7 @@ func _build_tabletop_ui() -> void:
 	enc_col.add_child(_enc_discard_btn)
 
 	var story_hint: Label = Label.new()
-	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停任意卡牌在右侧固定详情栏阅读完整译文"
+	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停卡牌时在右侧固定区展开详情"
 	story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -695,17 +695,12 @@ func _build_tabletop_ui() -> void:
 	_end_turn_btn.pressed.connect(_on_end_turn_pressed)
 	dock_v.add_child(_end_turn_btn)
 
-	# ── 3D. Right Fixed Card Detail Sidebar (Docked Mode — NEVER overlaps or gets occluded!) ──
-	_preview_popup = CardPreviewPopup.new()
-	_preview_popup.bind_art_cache(_art_cache)
-	_preview_popup.set_docked_mode(true)
-	_preview_popup.custom_minimum_size = Vector2(DETAIL_DOCK_WIDTH, 0)
-	_preview_popup.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_preview_popup.inspect_requested.connect(func(cid: String, did: String, bf: bool) -> void:
-		if _context_menu != null:
-			_context_menu.open_inspector(cid, did, bf, _view_state)
-	)
-	main_h.add_child(_preview_popup)
+	# ── 3D. Reserved Fixed Right Spacer (keeps tabletop width stable; detail panel mounts above overlays at z=140 on demand!) ──
+	var detail_slot: Control = Control.new()
+	detail_slot.custom_minimum_size = Vector2(DETAIL_DOCK_WIDTH, 0)
+	detail_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_h.add_child(detail_slot)
 
 	# ── 4. Top-Layer Overlays, Motion Layer & Right-Click Menu ───────────────
 	_interaction_panel = InteractionPanel.new()
@@ -733,6 +728,21 @@ func _build_tabletop_ui() -> void:
 	_motion_layer.bind_art_cache(_art_cache)
 	_motion_layer.right_safe_margin = DETAIL_SAFE_RIGHT
 	add_child(_motion_layer)
+
+	# Fixed-slot on-demand Card Detail Dock (mounted above InteractionPanel backdrop at z=140 so it stays bright & scrollable even during modals!)
+	_preview_popup = CardPreviewPopup.new()
+	_preview_popup.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	_preview_popup.offset_left = -(DETAIL_DOCK_WIDTH + 8.0)
+	_preview_popup.offset_right = -8.0
+	_preview_popup.offset_top = 50.0
+	_preview_popup.offset_bottom = -6.0
+	_preview_popup.bind_art_cache(_art_cache)
+	_preview_popup.set_docked_mode(true)
+	_preview_popup.inspect_requested.connect(func(cid: String, did: String, bf: bool) -> void:
+		if _context_menu != null:
+			_context_menu.open_inspector(cid, did, bf, _view_state)
+	)
+	add_child(_preview_popup)
 
 	_context_menu = CardContextMenu.new()
 	_context_menu.bind_art_cache(_art_cache)

@@ -35,10 +35,33 @@ var _current_card_id: String = ""
 var _current_def_id: String = ""
 var _current_back: bool = false
 var _last_view_state: Dictionary = {}
+var _hide_delay_left: float = -1.0
+var _pointer_was_inside: bool = false
+var _fade_tween: Tween = null
 
 
 func _ready() -> void:
 	_rebuild_if_needed()
+
+
+func _process(delta: float) -> void:
+	if not _docked_mode or not visible:
+		return
+	var inside: bool = _root_panel != null and _root_panel.get_global_rect().has_point(get_viewport().get_mouse_position())
+	if inside:
+		_pointer_was_inside = true
+		_hide_delay_left = -1.0
+		return
+	if _pointer_was_inside:
+		# Mouse just left the detail dock after inspecting/scrolling it -> schedule clean fade-out
+		_pointer_was_inside = false
+		if _hide_delay_left < 0.0:
+			_hide_delay_left = 0.14
+	if _hide_delay_left > 0.0:
+		_hide_delay_left -= delta
+		if _hide_delay_left <= 0.0:
+			_hide_delay_left = -1.0
+			_fade_out_docked()
 
 
 func set_docked_mode(enabled: bool) -> void:
@@ -65,8 +88,8 @@ func _rebuild_if_needed(force: bool = false) -> void:
 	_built = true
 	if _docked_mode:
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		z_index = 10
-		visible = true
+		z_index = 140
+		visible = false
 		_build_docked()
 	else:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,6 +187,10 @@ func show_preview(
 			body_lines.append("\n[color=#f2d16b][b]当前标记：[/b]%s[/color]" % " · ".join(tok_parts))
 
 	if _docked_mode:
+		_hide_delay_left = -1.0
+		_pointer_was_inside = false
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
 		if _empty_lbl != null:
 			_empty_lbl.visible = false
 		_art_stage.visible = true
@@ -178,8 +205,15 @@ func show_preview(
 			_dock_flip_btn.text = "⇄ 看正面" if back_face else "⇄ 翻背面"
 		if _dock_inspect_btn != null:
 			_dock_inspect_btn.visible = true
-		_hint_lbl.text = "悬停任意卡牌实时切换 · 右键卡牌可打开操作菜单"
+		_hint_lbl.text = "移离卡牌自动收起 · 移入此处可滚动或翻面"
+		var was_hidden: bool = not visible
 		visible = true
+		if was_hidden:
+			modulate.a = 0.0
+			_fade_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_fade_tween.tween_property(self, "modulate:a", 1.0, 0.10)
+		else:
+			modulate.a = 1.0
 		return
 
 	# Floating mode layout & smart viewport clamping
@@ -215,51 +249,73 @@ func show_preview(
 	_root_panel.position = Vector2(roundf(px), roundf(py))
 
 
-## 刷新固定详情栏中的实时标记/状态；若尚未悬停任何卡牌，默认展示调查员卡，避免空栏。
+## 仅在详情栏当前已展开时同步实时标记/状态；空闲时绝不主动常驻弹出。
 func refresh_view_state(view_state: Dictionary) -> void:
 	_last_view_state = view_state
-	if not _docked_mode:
+	if not _docked_mode or not visible or _current_def_id == "":
 		return
 	var cards_dict: Dictionary = view_state.get("cards", {}) as Dictionary
-	if _current_def_id != "":
-		# Keep showing the same card, updating its live tokens / revealed face if applicable
-		var live_back: bool = _current_back
-		if _current_card_id != "" and cards_dict.has(_current_card_id):
-			var cinfo: Dictionary = cards_dict[_current_card_id] as Dictionary
-			if str(cinfo.get("card_type", "")) == "location":
-				var locs: Array = view_state.get("locations", []) as Array
-				for loc_v: Variant in locs:
-					if loc_v is Dictionary and str((loc_v as Dictionary).get("card_id", "")) == _current_card_id:
-						if not bool((loc_v as Dictionary).get("revealed", false)):
-							live_back = true
-		show_preview(_current_card_id, _current_def_id, live_back, Rect2(), view_state)
-		return
-
-	# Default landing card on boot: show the active Investigator (Roland Banks)
-	var invs: Array = view_state.get("investigators", []) as Array
-	if not invs.is_empty() and invs[0] is Dictionary:
-		var inv: Dictionary = invs[0] as Dictionary
-		var iid: String = str(inv.get("card_id", "inv_roland"))
-		var idef: String = str(inv.get("definition_id", "01501"))
-		show_preview(iid, idef, false, Rect2(), view_state)
+	var live_back: bool = _current_back
+	if _current_card_id != "" and cards_dict.has(_current_card_id):
+		var cinfo: Dictionary = cards_dict[_current_card_id] as Dictionary
+		if str(cinfo.get("card_type", "")) == "location":
+			var locs: Array = view_state.get("locations", []) as Array
+			for loc_v: Variant in locs:
+				if loc_v is Dictionary and str((loc_v as Dictionary).get("card_id", "")) == _current_card_id:
+					if not bool((loc_v as Dictionary).get("revealed", false)):
+						live_back = true
+	show_preview(_current_card_id, _current_def_id, live_back, Rect2(), view_state)
 
 
 func toggle_face_if_visible(view_state: Dictionary) -> void:
 	var vs: Dictionary = view_state if not view_state.is_empty() else _last_view_state
-	if (not visible and not _docked_mode) or _current_def_id == "" or not TabletopCatalog.can_player_flip(_current_def_id, _current_card_id, vs):
+	if not visible or _current_def_id == "" or not TabletopCatalog.can_player_flip(_current_def_id, _current_card_id, vs):
 		return
 	var cur_rect: Rect2 = Rect2(_root_panel.position, Vector2(10, 10)) if _root_panel != null else Rect2()
 	show_preview(_current_card_id, _current_def_id, not _current_back, cur_rect, vs)
 
 
 func hide_preview(card_id: String = "") -> void:
-	# Fixed Docked Mode keeps the last hovered card sticky so players can scroll long text or flip/inspect!
-	if _docked_mode:
-		return
 	if card_id != "" and card_id != _current_card_id:
+		return
+	if _docked_mode:
+		if card_id == "":
+			# Explicit force-hide (drag / context menu / undo / refresh)
+			_hide_immediately()
+			return
+		# Card unhovered -> brief grace period so player can slide pointer in to scroll/flip, else fade out cleanly
+		if visible:
+			_hide_delay_left = 0.20
 		return
 	visible = false
 	_current_card_id = ""
+
+
+func _hide_immediately() -> void:
+	_hide_delay_left = -1.0
+	_pointer_was_inside = false
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	visible = false
+	modulate.a = 1.0
+	_current_card_id = ""
+	_current_def_id = ""
+
+
+func _fade_out_docked() -> void:
+	if not visible:
+		return
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_fade_tween.tween_property(self, "modulate:a", 0.0, 0.12)
+	_fade_tween.finished.connect(func() -> void:
+		if _hide_delay_left < 0.0 and not _pointer_was_inside:
+			visible = false
+			modulate.a = 1.0
+			_current_card_id = ""
+			_current_def_id = ""
+	)
 
 
 func _make_dock_btn(txt: String, bg: Color, border: Color) -> Button:
