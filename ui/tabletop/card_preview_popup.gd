@@ -38,6 +38,8 @@ var _last_view_state: Dictionary = {}
 var _hide_delay_left: float = -1.0
 var _pointer_was_inside: bool = false
 var _fade_tween: Tween = null
+var _dock_width: float = 388.0
+var _dock_side: String = "right" # "right" or "left" (auto-avoids hovered card on the far right!)
 
 
 func _ready() -> void:
@@ -53,7 +55,6 @@ func _process(delta: float) -> void:
 		_hide_delay_left = -1.0
 		return
 	if _pointer_was_inside:
-		# Mouse just left the detail dock after inspecting/scrolling it -> schedule clean fade-out
 		_pointer_was_inside = false
 		if _hide_delay_left < 0.0:
 			_hide_delay_left = 0.14
@@ -206,13 +207,31 @@ func show_preview(
 		if _dock_inspect_btn != null:
 			_dock_inspect_btn.visible = true
 		_hint_lbl.text = "移离卡牌自动收起 · 移入此处可滚动或翻面"
+
+		var vp: Vector2 = get_viewport_rect().size
+		var desired_side: String = _dock_side
+		if anchor_rect.size.x > 4.0:
+			# Default slide-out from RIGHT screen edge; if hovered card sits inside the right edge band, slide from LEFT edge so it NEVER covers the hovered card!
+			desired_side = "left" if anchor_rect.end.x > (vp.x - _dock_width - 20.0) else "right"
+		var side_changed: bool = desired_side != _dock_side
+		_dock_side = desired_side
+
+		var top_y: float = 50.0
+		var dock_h: float = maxf(480.0, vp.y - top_y - 8.0)
+		var target_x: float = 8.0 if _dock_side == "left" else (vp.x - _dock_width - 8.0)
+		var slide_offset: float = -34.0 if _dock_side == "left" else 34.0
+
+		size = Vector2(_dock_width, dock_h)
 		var was_hidden: bool = not visible
 		visible = true
-		if was_hidden:
+		if was_hidden or side_changed:
+			position = Vector2(roundf(target_x + slide_offset), top_y)
 			modulate.a = 0.0
-			_fade_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			_fade_tween.tween_property(self, "modulate:a", 1.0, 0.10)
+			_fade_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_fade_tween.tween_property(self, "position:x", roundf(target_x), 0.14)
+			_fade_tween.tween_property(self, "modulate:a", 1.0, 0.12)
 		else:
+			position = Vector2(roundf(target_x), top_y)
 			modulate.a = 1.0
 		return
 
@@ -307,7 +326,9 @@ func _fade_out_docked() -> void:
 		return
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
-	_fade_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	var slide_out_dx: float = -28.0 if _dock_side == "left" else 28.0
+	_fade_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_fade_tween.tween_property(self, "position:x", roundf(position.x + slide_out_dx), 0.12)
 	_fade_tween.tween_property(self, "modulate:a", 0.0, 0.12)
 	_fade_tween.finished.connect(func() -> void:
 		if _hide_delay_left < 0.0 and not _pointer_was_inside:
@@ -348,11 +369,13 @@ func _build_docked() -> void:
 	_root_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var rs: StyleBoxFlat = StyleBoxFlat.new()
-	rs.bg_color = Color(0.052, 0.064, 0.088, 0.96)
-	rs.border_color = Color(0.56, 0.46, 0.28, 0.88)
-	rs.set_border_width_all(1)
+	rs.bg_color = Color(0.052, 0.064, 0.088, 0.97)
+	rs.border_color = Color(0.76, 0.62, 0.36, 0.92)
+	rs.set_border_width_all(2)
 	rs.set_corner_radius_all(10)
 	rs.corner_detail = 16
+	rs.shadow_size = 20
+	rs.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
 	rs.content_margin_left = 10
 	rs.content_margin_right = 10
 	rs.content_margin_top = 8

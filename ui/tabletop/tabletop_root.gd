@@ -17,7 +17,6 @@ var _refresh_seq: int = 0
 var _rendered_card_widgets: Dictionary = {} # card_id -> CardWidget
 
 const DETAIL_DOCK_WIDTH: float = 388.0
-const DETAIL_SAFE_RIGHT: float = 402.0
 
 # Top HUD Bar
 var _round_pill_box: PanelContainer
@@ -464,7 +463,7 @@ func _build_tabletop_ui() -> void:
 	enc_col.add_child(_enc_discard_btn)
 
 	var story_hint: Label = Label.new()
-	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停卡牌时在右侧固定区展开详情"
+	story_hint.text = "密谋（左）· 场景（右）横排推进\n悬停任意卡牌时从屏幕边栏自动滑出详情"
 	story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -498,14 +497,14 @@ func _build_tabletop_ui() -> void:
 	cock_h.add_theme_constant_override("separation", 8)
 	cockpit.add_child(cock_h)
 
-	# 3A. Left: Investigator Portrait, Action Pips, Stats & Player Piles (232px)
+	# 3A. Left: Investigator Portrait, Action Pips, Stats & Player Piles (242px)
 	var inv_col: VBoxContainer = VBoxContainer.new()
-	inv_col.custom_minimum_size = Vector2(232, 0)
+	inv_col.custom_minimum_size = Vector2(242, 0)
 	inv_col.add_theme_constant_override("separation", 5)
 	cock_h.add_child(inv_col)
 
 	_roland_card_host = Control.new()
-	_roland_card_host.custom_minimum_size = Vector2(228, 154)
+	_roland_card_host.custom_minimum_size = Vector2(238, 158)
 	inv_col.add_child(_roland_card_host)
 
 	var pips_panel: PanelContainer = _make_styled_panel(Color(0.08, 0.10, 0.14), Color(0.38, 0.31, 0.19), 1, 8, 8, 8, 4, 4)
@@ -657,9 +656,9 @@ func _build_tabletop_ui() -> void:
 	_hand_fan.card_drag_started.connect(_on_hand_card_drag_started)
 	hand_overlay_host.add_child(_hand_fan)
 
-	# 3C. Right: Structured Investigator Action Dock (208px)
+	# 3C. Right: Structured Investigator Action Dock (236px)
 	var dock_panel: PanelContainer = _make_styled_panel(Color(0.056, 0.074, 0.102, 0.94), Color(0.38, 0.32, 0.21), 1, 8, 8, 8, 6, 6)
-	dock_panel.custom_minimum_size = Vector2(208, 0)
+	dock_panel.custom_minimum_size = Vector2(236, 0)
 	cock_h.add_child(dock_panel)
 
 	var dock_v: VBoxContainer = VBoxContainer.new()
@@ -695,17 +694,9 @@ func _build_tabletop_ui() -> void:
 	_end_turn_btn.pressed.connect(_on_end_turn_pressed)
 	dock_v.add_child(_end_turn_btn)
 
-	# ── 3D. Reserved Fixed Right Spacer (keeps tabletop width stable; detail panel mounts above overlays at z=140 on demand!) ──
-	var detail_slot: Control = Control.new()
-	detail_slot.custom_minimum_size = Vector2(DETAIL_DOCK_WIDTH, 0)
-	detail_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main_h.add_child(detail_slot)
-
-	# ── 4. Top-Layer Overlays, Motion Layer & Right-Click Menu ───────────────
+	# ── 4. Top-Layer Overlays, Motion Layer, Slide-Out Detail Sidebar & Right-Click Menu ──
 	_interaction_panel = InteractionPanel.new()
 	_interaction_panel.bind_art_cache(_art_cache)
-	_interaction_panel.set_right_safe_margin(DETAIL_SAFE_RIGHT)
 	_interaction_panel.answer_submitted.connect(_on_interaction_answer_submitted)
 	_interaction_panel.timeout_requested.connect(_on_interaction_timeout_requested)
 	_interaction_panel.auto_dwell_showcased.connect(func(cid: String) -> void:
@@ -726,16 +717,10 @@ func _build_tabletop_ui() -> void:
 
 	_motion_layer = CardMotionLayer.new()
 	_motion_layer.bind_art_cache(_art_cache)
-	_motion_layer.right_safe_margin = DETAIL_SAFE_RIGHT
 	add_child(_motion_layer)
 
-	# Fixed-slot on-demand Card Detail Dock (mounted above InteractionPanel backdrop at z=140 so it stays bright & scrollable even during modals!)
+	# On-demand Slide-Out Edge Detail Sidebar (full-width tabletop when idle; slides cleanly from right/left edge on hover at z=140!)
 	_preview_popup = CardPreviewPopup.new()
-	_preview_popup.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_preview_popup.offset_left = -(DETAIL_DOCK_WIDTH + 8.0)
-	_preview_popup.offset_right = -8.0
-	_preview_popup.offset_top = 50.0
-	_preview_popup.offset_bottom = -6.0
 	_preview_popup.bind_art_cache(_art_cache)
 	_preview_popup.set_docked_mode(true)
 	_preview_popup.inspect_requested.connect(func(cid: String, did: String, bf: bool) -> void:
@@ -756,8 +741,8 @@ func _build_tabletop_ui() -> void:
 func _build_chaos_drawer() -> void:
 	_chaos_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.62, 0.48, 0.84), 2, 10, 14, 14, 10, 10)
 	_chaos_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_chaos_drawer.offset_left = -820
-	_chaos_drawer.offset_right = -410
+	_chaos_drawer.offset_left = -450
+	_chaos_drawer.offset_right = -40
 	_chaos_drawer.offset_top = 50
 	_chaos_drawer.custom_minimum_size = Vector2(410, 0)
 	_chaos_drawer.z_index = 115
@@ -789,9 +774,9 @@ func _build_chaos_drawer() -> void:
 func _build_log_drawer() -> void:
 	_log_drawer = _make_styled_panel(Color(0.055, 0.065, 0.09, 0.96), Color(0.76, 0.64, 0.36), 2, 10, 12, 12, 10, 10)
 	_log_drawer.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_log_drawer.offset_left = -800
+	_log_drawer.offset_left = -400
 	_log_drawer.offset_top = 50
-	_log_drawer.offset_right = -410
+	_log_drawer.offset_right = -10
 	_log_drawer.offset_bottom = -12
 	_log_drawer.z_index = 120
 	_log_drawer.visible = false
@@ -833,8 +818,8 @@ func _build_log_drawer() -> void:
 func _build_debug_drawer() -> void:
 	_debug_drawer = _make_styled_panel(Color(0.06, 0.07, 0.10, 0.96), Color(0.45, 0.52, 0.64), 2, 10, 12, 12, 10, 10)
 	_debug_drawer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_debug_drawer.offset_left = -700
-	_debug_drawer.offset_right = -410
+	_debug_drawer.offset_left = -300
+	_debug_drawer.offset_right = -12
 	_debug_drawer.offset_top = 50
 	_debug_drawer.z_index = 125
 	_debug_drawer.visible = false
@@ -1250,11 +1235,11 @@ func _render_player_cockpit() -> void:
 	var resources: int = int(inv.get("resources", 0))
 	var clues: int = int(inv.get("clues", 0))
 
-	# Investigator Portrait Card (226x152)
+	# Investigator Portrait Card (236x156)
 	var rcw: CardWidget = CardWidget.new()
 	rcw.hover_scale = 1.03
 	_roland_card_host.add_child(rcw)
-	rcw.setup(inv_id, inv_def, _art_cache, Vector2(226, 152), false, false)
+	rcw.setup(inv_id, inv_def, _art_cache, Vector2(236, 156), false, false)
 	_rendered_card_widgets[inv_id] = rcw
 	_wire_card_hover(rcw)
 
@@ -1884,8 +1869,6 @@ func _build_action_confirm_bar() -> void:
 	_confirm_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_confirm_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_confirm_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_confirm_bar.offset_left = -DETAIL_SAFE_RIGHT * 0.5
-	_confirm_bar.offset_right = -DETAIL_SAFE_RIGHT * 0.5
 	_confirm_bar.offset_bottom = -346
 	_confirm_bar.custom_minimum_size = Vector2(460, 0)
 	_confirm_bar.z_index = 105
@@ -1934,8 +1917,6 @@ func _build_drag_drop_banner() -> void:
 	_drag_drop_banner.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_drag_drop_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_drag_drop_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_drag_drop_banner.offset_left = -DETAIL_SAFE_RIGHT * 0.5
-	_drag_drop_banner.offset_right = -DETAIL_SAFE_RIGHT * 0.5
 	_drag_drop_banner.offset_bottom = -352
 	_drag_drop_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_drag_drop_banner.z_index = 190
